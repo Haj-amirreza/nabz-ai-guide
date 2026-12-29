@@ -20,8 +20,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl --fail --location --retry 3 --output nabz-site.tar.gz https://github.com/Haj-amirreza/nabz-ai-guide/releases/download/v10.5.34/nabz-v10.5.34-site.tar.gz
-          echo 'f0e7dd9d4a9d573c314b4d1a1bee891877273764a1579a8146a885e2696d687c  nabz-site.tar.gz' | sha256sum --check
+          curl --fail --location --retry 3 --output nabz-site.tar.gz https://github.com/Haj-amirreza/nabz-ai-guide/releases/download/v10.5.35/nabz-v10.5.35-site.tar.gz
+          echo '1067c157aca1efe7d80d84ba026cf2f4d0bb0d0dbab66958837dbcb8efd2ea31  nabz-site.tar.gz' | sha256sum --check
           mkdir site
           tar -xzf nabz-site.tar.gz -C site
           test -f site/index.html
