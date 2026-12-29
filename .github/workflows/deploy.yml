@@ -1,0 +1,41 @@
+name: Deploy Nabz AI Guide
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Fetch and verify the exact public release
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --output nabz-site.tar.gz https://github.com/Haj-amirreza/nabz-ai-guide/releases/download/v10.5.4/nabz-v10.5.4-site.tar.gz
+          echo '8b56b697e864b37e246459532798738a2d0227b7db054ba244d297e624f29872  nabz-site.tar.gz' | sha256sum --check
+          mkdir site
+          tar -xzf nabz-site.tar.gz -C site
+          test -f site/index.html
+          touch site/.nojekyll
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
