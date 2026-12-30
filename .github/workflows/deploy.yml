@@ -51,6 +51,11 @@ jobs:
           test -f site/app-v44.bundle.js
           test -f site/styles-v44.bundle.css
           node --check site/app-v44.bundle.js
+          python3 tools/velin_interactions_v45.py site
+          test -f site/app-v45.bundle.js
+          test -f site/styles-v45.bundle.css
+          node --check site/app-v45.bundle.js
+          node --check site/sw-v45.js
           touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v4
         with:
