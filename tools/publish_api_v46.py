@@ -1,0 +1,265 @@
+"""Nabz v10.5.46 public read-only data export, static HTML, RSS and local MCP.
+Produces all public data from the same curated core used by the UI. External
+model price snapshots have independent provenance; no external data overwrites
+the curated catalog. Never crawl private conversations or account-specific data.
+"""
+import argparse, csv, gzip, hashlib, html, io, json, math, re, shutil, urllib.parse, urllib.request, xml.etree.ElementTree as ET
+from datetime import datetime, timezone
+from pathlib import Path
+from decimal import Decimal, InvalidOperation
+from email.utils import format_datetime
+AP=argparse.ArgumentParser()
+AP.add_argument('dist',nargs='?',default='dist')
+AP.add_argument('--refresh-external',action='store_true')
+AP.add_argument('--external-required',action='store_true')
+A=AP.parse_args(); P=Path(A.dist); BASE='https://haj-amirreza.github.io/nabz-ai-guide/'; VERSION='10.5.46'; EDITION='2026-12-30T13:03:00Z'; NOW=datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00','Z')
+API=P/'api/v1'; AI=P/'ai'; API.mkdir(parents=True,exist_ok=True); AI.mkdir(exist_ok=True)
+def write_json(path,x):
+    path.parent.mkdir(parents=True,exist_ok=True)
+    path.write_text(json.dumps(x,ensure_ascii=False,allow_nan=False,separators=(',',':'))+'\n',encoding='utf-8')
+def public_url(v):
+    if not isinstance(v,str):return None
+    try:
+        u=urllib.parse.urlsplit(v)
+        if u.scheme!='https' or not u.hostname or u.username or u.password:return None
+        if u.hostname in ('drive.google.com','docs.google.com') or (u.hostname in ('chatgpt.com','chat.openai.com') and u.path.startswith(('/c/','/g/'))):return None
+        q=urllib.parse.parse_qsl(u.query,keep_blank_values=True); q=[(k,v) for k,v in q if not re.search(r'^(ref|referral|ref_code|utm_.*|access_token|token|key|api_key|auth|password|session)$',k,re.I)]
+        if len(q)!=len(urllib.parse.parse_qsl(u.query,keep_blank_values=True)):return urllib.parse.urlunsplit((u.scheme,u.netloc,u.path,urllib.parse.urlencode(q),u.fragment))
+        return v
+    except ValueError:return None
+def cleaned(o,fields):
+    r={}
+    for k in fields:
+        if k not in o:continue
+        v=o[k]
+        if k in ('url','source','link'):v=public_url(v)
+        r[k]=v
+    return r
+def sources(x):
+    out=[]
+    for y in x or []:
+        if isinstance(y,(tuple,list)) and len(y)>=2:label,url=y[0],y[1]
+        elif isinstance(y,dict):label,url=y.get('label','منبع'),y.get('url')
+        else:label,url='منبع',y
+        u=public_url(url)
+        if u:out.append({'label':label,'url':u})
+    return out
+def safe_reviews(x):
+    result=[]
+    for y in x or []:
+        if not isinstance(y,dict) or not public_url(y.get('url')) or 'مالک پروژه' in str(y.get('platform','')):continue
+        result.append(cleaned(y,['platform','summary','url','rating','count','positive','negative','scope','metric','date']))
+    return result
+def dat(name,rows,asof,notice=''):
+    o={'schema_version':'1.0','dataset':name,'site_version':VERSION,'source_data_as_of':asof,'count':len(rows),'notice':notice,'results':rows}
+    write_json(API/(name+'.json'),o);return o
+def csv_export(name,rows,fields):
+    with (API/(name+'.csv')).open('w',encoding='utf-8',newline='') as f:
+        w=csv.DictWriter(f,fieldnames=fields,extrasaction='ignore');w.writeheader()
+        for row in rows:
+            def cell(v):
+                if isinstance(v,(dict,list)):return json.dumps(v,ensure_ascii=False,separators=(',',':'))
+                # Spreadsheet injection prevention for text beginning with formula operators.
+                if isinstance(v,str) and v.lstrip().startswith(('=','+','-','@')):return "'"+v
+                return v
+            w.writerow({k:cell(row.get(k)) for k in fields})
+d=json.loads((P/'core-data-v40.json').read_text(encoding='utf-8'))
+# Source-verified sixth Jarvis pack, explicitly not a metered model input/output tariff.
+jarvis=d['LIVE_MARKET']['rows']
+if not any(r.get('seller')=='جارویس' and r.get('price_toman')==127270000 for r in jarvis):
+    jarvis.append({'seller':'جارویس','service':'جارویس Jarvis','plan':'اینترپرایس · 1 میلیارد توکن پایه · 180 روز · ۱۵٪ کش‌بک اعلامی','price_toman':127270000,'observed':'2026-12-30','market':'ایران','source':'https://jarvis.you/pricing','status':'local_provider_advertised_price','articleKey':'jarvis-api','authorization':'not_verified','notes':'مدت اعتبار ۱۸۰ روز؛ ۱ میلیارد توکن پایه و ۱۵۰ میلیون توکن کش‌بک اعلامی (مجموع مؤثر ۱.۱۵ میلیارد). مدل‌های مجاز متفاوت‌اند؛ توکن ممکن است منقضی شود. خرید و مجوز ارائه‌دهندگان مستقل تأیید نشده است.'})
+for x in d['CATALOG']:
+    if x['id']=='jarvis-api' and 'اینترپرایس' not in x['desc']:
+        x['desc']+=' اینترپرایس ۱۲۷٬۲۷۰٬۰۰۰ تومان (۱ میلیارد توکن پایه، ۱۸۰ روز؛ ۱۵٪ کش‌بک اعلامی).'
+# Keep the original data dates visible; do not make all observations look fresh.
+raw=json.dumps(d,ensure_ascii=False,allow_nan=False,separators=(',',':')).encode('utf-8')
+(P/'core-data-v46.json').write_bytes(raw)
+(P/'core-data-v46.json.gz').write_bytes(gzip.compress(raw,compresslevel=9,mtime=0))
+risk=d['RISK_DB']['profiles']
+criteria=['منبع/هویت','قیمت و واحد','شرایط','شواهد بیرونی','اطلاعات تکمیلی']
+records=[]; ids=set()
+for x in d['CATALOG']:
+    rid=x['id'];assert rid and rid not in ids;ids.add(rid)
+    r=risk.get(rid,{})
+    check=[bool(i) for i in x.get('checks',[])]
+    ev={'completed':sum(check),'total':len(check),'percent':round(100*sum(check)/len(check)) if check else None,'flags':check,'definition':'Evidence completeness, not probability of safety or payment success.'}
+    record={'id':rid,'name':x['name'],'category':x.get('cat'),'regions':str(x.get('region') or 'جهانی').split(' / '),'price':x.get('price'),'amount':x.get('amount'),'currency':x.get('unit'),'free':bool(x.get('free')),'kind':x.get('kind'),'method':x.get('method'),'description':x.get('desc'),'terms':x.get('terms'),'access_steps':x.get('steps',[]) if x.get('kind')=='official' else [],'observed_raw':x.get('date'),'risk':{'level':r.get('level','unknown'),'reason':r.get('reason'),'advice':r.get('action')},'evidence':ev,'reviews':safe_reviews(x.get('reviews')),'source_url':public_url(x.get('url')),'sources':sources(x.get('sources')),'article_url':BASE+'?article='+urllib.parse.quote(rid,safe='')+'#guide'}
+    records.append(record)
+    if re.fullmatch('[a-zA-Z0-9_-]+',rid):write_json(API/'records'/(rid+'.json'),record)
+cat=dat('catalog',records,'Per-record observed_raw','Price claims must be checked at source. Free/conditional does not imply eligibility. Evidence is not a scam probability.')
+offers=[]
+taxes={'tax_percent','estimated_total_with_tax_toman'}
+for x in jarvis:
+    # Preserve public plan and native price fields. No internal comments, personal endorsement or login data.
+    f=['seller','service','plan','description','market','status','observed','source','source_type','source_verified_only','authorization','guarantee','stock','notes','display_price','price_unit_basis','route','reference_price_inr','app_rating','app_rating_count_approx','articleKey']
+    f+=sorted(k for k in x if k.startswith('price_') or k in taxes)
+    z=cleaned(x,f)
+    if z.get('articleKey'):z['article_url']=BASE+'?article='+urllib.parse.quote(str(z['articleKey']),safe='')+'#guide'
+    offers.append(z)
+off=dat('offers',offers,'Per-record observed','Seller advertisement, official offer, historical or unavailable status are not interchangeable. No transaction verified; preserve period and currency.')
+gpufields=['provider','market','gpu','vram_gb','gpu_count','hourly_price','hourly_max_price','currency','billing_type','availability','source','observed','notes','vcpu','ram_gb','storage_gb','location','estimated_toman_per_hour','estimated_toman_per_gpu_hour','review_rating','review_count']
+gpu=dat('gpu',[cleaned(x,gpufields) for x in d['GPU_HOURLY']['rows']],d['GPU_HOURLY']['as_of'],'Native hourly rate; converted values are historic estimates. Compare identical GPU, billing basis and machine configuration.')
+methods=[dict(zip(('id','title','description','caution'),x)) for x in d['RISK_DB']['methods']]
+meth=dat('methods',methods,d['RISK_DB']['asOf'],'General access and risk guidance; do not bypass terms or country eligibility.')
+cases=dat('risk-cases',[cleaned(x,['id','kind','description','url','date','scope','link']) for x in d['RISK_DB']['cases']],d['RISK_DB']['asOf'],'Reported cases are contextual and not a statistical probability.')
+iran=json.loads((P/'iran-v7.json').read_text(encoding='utf-8'))
+irrows=[]
+for x in iran['providers']:
+    z=cleaned(x,['id','name','kind','price','bonus','risk','reason','evidence','comments']);z['sources']=sources(x.get('sources'));irrows.append(z)
+ir=dat('iran-providers',irrows,iran.get('asof'),'Four evidence indicators; not likelihood of safe payment.')
+prov=[]
+for x in d['LIVE_MARKET']['profiles']:
+    z=cleaned(x,['seller','market','risk','review','terms','rating','count','positive','negative','distribution','source_type','price_access','articleKey']);z['sources']=sources(x.get('sources'));prov.append(z)
+providers=dat('seller-profiles',prov,d['LIVE_MARKET']['asOf'],'Third-party authorization and actual purchase are not inferred from ads or reviews.')
+csv_export('catalog',records,['id','name','category','regions','price','amount','currency','free','kind','method','observed_raw','risk','evidence','source_url','article_url'])
+csv_export('offers',offers,sorted(set().union(*(x.keys() for x in offers))))
+csv_export('gpu',gpu['results'],gpufields)
+refs=[
+ {'id':'models-dev','name':'Models.dev','site':'https://models.dev/','repo':'https://github.com/anomalyco/models.dev','api':'https://models.dev/api.json','snapshot':'external/models-dev.json','scope':'مشخصات مدل، ارائه‌دهنده و نرخ API؛ مبالغ متنی به دلار/میلیون توکن','mode':'daily snapshot; public API'},
+ {'id':'openrouter','name':'OpenRouter','site':'https://openrouter.ai/models','api':'https://openrouter.ai/api/v1/models','docs':'https://openrouter.ai/docs/api_reference/models','snapshot':'external/openrouter.json','scope':'مدل‌های عرضه‌شده در OpenRouter؛ نرخ توکنی همان سرویس، نه کل بازار','mode':'daily snapshot; public API'},
+ {'id':'litellm','name':'LiteLLM pricing map','site':'https://docs.litellm.ai/','repo':'https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json','api':'https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json','scope':'نرخ و پنجره زمینه برای برآورد هزینه؛ منبع تطبیق','mode':'source link; not imported'},
+ {'id':'genai-prices','name':'Pydantic GenAI Prices','site':'https://github.com/pydantic/genai-prices','repo':'https://github.com/pydantic/genai-prices','scope':'محاسبه هزینه مصرف؛ تخمین نه فاکتور','mode':'source link; not imported'},
+ {'id':'artificial-analysis','name':'Artificial Analysis','site':'https://artificialanalysis.ai/data-api','scope':'بنچمارک کیفیت/سرعت و داده قیمت؛ دسترسی API تابع شرایط و کلید','mode':'source link; not imported'},
+ {'id':'ai-api-pricing','name':'AI API Pricing Data','site':'https://github.com/aicostbudget/ai-api-pricing-data','repo':'https://github.com/aicostbudget/ai-api-pricing-data','scope':'دیتابیس نرخ با منبع و تاریخ؛ JSON، CSV و MCP؛ تطبیق با قیمت رسمی','mode':'source link; not imported'},
+ {'id':'token-canopy','name':'TokenCanopy Price History','site':'https://github.com/tokencanopy/price','repo':'https://github.com/tokencanopy/price','scope':'سوابق تغییر نرخ API بر مبنای OpenRouter؛ منبع مستقل فروشندگان نیست','mode':'source link; not imported'},
+ {'id':'llm-price-index','name':'LLM Price Index','site':'https://github.com/moutsea/llm-price-index','repo':'https://github.com/moutsea/llm-price-index','scope':'مقایسه نرمال‌شده نرخ API از LiteLLM؛ منبع ثانویه','mode':'source link; not imported'},
+ {'id':'hormouz','name':'هرمز','site':'https://hormouz.net/','docs':'https://docs.hormouz.net/reference/billing','scope':'تعرفه پولی بر اساس مصرف؛ منشأ و مجوز مستقل بررسی شود','mode':'Nabz curated source'},
+ {'id':'jarvis','name':'جارویس','site':'https://jarvis.you/pricing','scope':'بسته‌های پیش‌پرداختی توکن با مدت اعتبار؛ نرخ مدل‌های مجاز متفاوت','mode':'Nabz curated source'}
+]
+src=dat('sources',refs,'2026-12-30','External data remains separate from curated evidence. Source links are not endorsements.')
+def fetch_json(url):
+    r=urllib.request.Request(url,headers={'User-Agent':'Nabz-Public-Data/1.0','Accept':'application/json'})
+    with urllib.request.urlopen(r,timeout=45) as f:b=f.read(20*1024*1024+1)
+    if len(b)>20*1024*1024:raise ValueError('upstream size')
+    return json.loads(b)
+def nval(v,scale=1):
+    if isinstance(v,bool) or v is None or v=='':return None
+    try:
+        n=Decimal(str(v))*scale
+        return float(n) if n.is_finite() and n>=0 and n<Decimal('1000000000') else None
+    except (InvalidOperation,ValueError,TypeError):return None
+def openrouter(raw):
+    rows=[]
+    for m in raw['data']:
+        p=m.get('pricing') or {};arch=m.get('architecture') or {}; mid=m.get('id')
+        if not isinstance(mid,str) or not mid:continue
+        rows.append({'id':mid,'name':m.get('name'),'provider':'OpenRouter','context_tokens':m.get('context_length'),'modalities':arch.get('input_modalities'),'input_usd_per_million':nval(p.get('prompt'),1000000),'output_usd_per_million':nval(p.get('completion'),1000000),'cache_read_usd_per_million':nval(p.get('input_cache_read'),1000000),'source_url':'https://openrouter.ai/'+urllib.parse.quote(mid,safe='/'),'is_open_weight':m.get('is_open_weight'),'expiration_date':m.get('expiration_date')})
+    return rows
+def modelsdev(raw):
+    rows=[]
+    for pid,p in raw.items():
+        if not isinstance(p,dict):continue
+        for mid,m in (p.get('models') or {}).items():
+            if not isinstance(m,dict):continue
+            c=m.get('cost') or {};lim=m.get('limit') or {};modal=m.get('modalities') or {};text_rate='text' in (modal.get('input') or []) and 'text' in (modal.get('output') or [])
+            rows.append({'id':pid+'/'+mid,'model':mid,'name':m.get('name'),'canonical_id':m.get('canonical_model_id'),'provider':p.get('name') or pid,'provider_id':pid,'context_tokens':lim.get('context'),'output_tokens':lim.get('output'),'input_usd_per_million':nval(c.get('input')) if text_rate else None,'output_usd_per_million':nval(c.get('output')) if text_rate else None,'cache_read_usd_per_million':nval(c.get('cache_read')) if text_rate else None,'modalities':modal,'status':m.get('status'),'model_updated':m.get('last_updated'),'source_url':public_url(p.get('doc')) or 'https://models.dev/'})
+    return rows
+external={}
+for name,url,parse,basis in [('openrouter','https://openrouter.ai/api/v1/models',openrouter,'USD per 1M tokens: converted from per-token API rates; special modalities, taxes and other pricing dimensions omitted.'),('models-dev','https://models.dev/api.json',modelsdev,'USD per 1M text tokens as reported by Models.dev; tiers and non-text pricing may differ.')]:
+    filename=API/'external'/(name+'.json')
+    try:
+        if not A.refresh_external and filename.exists():
+            obj=json.loads(filename.read_text());external[name]=obj;continue
+        if not A.refresh_external:raise ValueError('refresh not requested')
+        rows=parse(fetch_json(url));assert len(rows)>=50,'upstream unexpectedly small'
+        rows.sort(key=lambda r:r['id'])
+        obj={'schema_version':'1.0','source':url,'retrieved_at':NOW,'status':'ok','price_basis':basis,'count':len(rows),'notice':'External source snapshot, not an independent Nabz verification. Zero is published zero; null means unknown or omitted. Availability and terms vary.','results':rows}
+    except Exception as e:
+        if A.external_required:raise
+        if filename.exists():
+            obj=json.loads(filename.read_text());obj['status']='stale';obj['last_attempt_at']=NOW
+        else:obj={'schema_version':'1.0','source':url,'retrieved_at':None,'status':'unavailable','price_basis':basis,'count':0,'results':[]}
+        print(name,'external snapshot unavailable',type(e).__name__)
+    if name=='models-dev':obj['license']='MIT';obj['license_notice']=BASE+'api/v1/external/LICENSE-models-dev.txt'
+    write_json(filename,obj);external[name]=obj
+shutil.copyfile(Path(__file__).with_name('LICENSE-models-dev.txt'),API/'external/LICENSE-models-dev.txt')
+datasets=[cat,off,gpu,meth,cases,ir,providers,src]
+entries=[{'id':x['dataset'],'count':x['count'],'as_of':x['source_data_as_of'],'url':BASE+'api/v1/'+x['dataset']+'.json','notice':x['notice']} for x in datasets]
+entries += [{'id':'external/'+k,'count':v['count'],'as_of':v['retrieved_at'],'status':v['status'],'url':BASE+'api/v1/external/'+k+'.json','notice':v['price_basis']} for k,v in external.items()]
+manifest={'schema_version':'1.0','site_version':VERSION,'title':'Nabz AI Guide / نبض هوش','url':BASE,'ai_readable_html':BASE+'ai/','rss':BASE+'rss.xml','llms_txt':BASE+'llms.txt','openapi':BASE+'api/v1/openapi.json','mcp':{'type':'local_stdio','source': 'https://github.com/Haj-amirreza/nabz-ai-guide/blob/main/tools/nabz_mcp.py','setup':BASE+'ai/#mcp','remote_http_endpoint':None},'source_data_policy':'Dated public evidence. Do not infer safety from completeness; do not compare incomparable units. External snapshots refreshed separately.','datasets':entries}
+write_json(API/'index.json',manifest)
+# Document exact static GET endpoints; no fictitious query API or mutation routes.
+paths={'/index.json':{'get':{'operationId':'getDatasetIndex','summary':'Discover datasets','responses':{'200':{'description':'JSON dataset manifest','content':{'application/json':{'schema':{'type':'object'}}}}}}}}
+for x in entries:
+    path='/'+x['id']+'.json'; paths[path]={'get':{'operationId':'get_'+x['id'].replace('/','_').replace('-','_'),'summary':'Read '+x['id'],'responses':{'200':{'description':'Dated data, results array','content':{'application/json':{'schema':{'type':'object','properties':{'count':{'type':'integer'},'results':{'type':'array','items':{'type':'object'}}}}}}}}}}
+paths['/records/{id}.json']={'get':{'operationId':'getCatalogRecord','parameters':[{'name':'id','in':'path','required':True,'schema':{'type':'string'}}],'responses':{'200':{'description':'Catalog evidence record','content':{'application/json':{'schema':{'type':'object'}}}},'404':{'description':'Unknown record'}}}}
+write_json(API/'openapi.json',{'openapi':'3.1.0','info':{'title':'Nabz AI Guide public data','version':'1.0.0','description':'Read-only static JSON; filter on the client or with the local MCP adapter.'},'servers':[{'url':BASE+'api/v1'}],'paths':paths})
+# No-JavaScript HTML for web readers and AI agents, split into manageable pages.
+E=lambda s:html.escape(str(s if s is not None else '—'),quote=True)
+def link(url,label):return '<a href="'+E(url)+'">'+E(label)+'</a>'
+def page(title,body,canonical):
+    return '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+E(title)+' | نبض هوش</title><link rel="canonical" href="'+BASE+canonical+'"><link rel="alternate" type="application/rss+xml" href="'+BASE+'rss.xml"><style>:root{color-scheme:light dark;--bg:#f4f4f1;--panel:#fff;--line:#dce1e5;--ink:#17202b;--muted:#586472;--accent:#375eae} @media(prefers-color-scheme:dark){:root{--bg:#15191f;--panel:#1d242d;--line:#353f4d;--ink:#e7edf4;--muted:#b1bdcb;--accent:#a8bee6}}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.85 Tahoma,Arial,sans-serif}main{max-width:1000px;margin:auto;padding:20px 16px 70px}header{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}h1{font-size:clamp(24px,4vw,36px);line-height:1.5}h2{font-size:21px}a{color:var(--accent);overflow-wrap:anywhere}p{margin:.5em 0;color:var(--muted)}article,section{margin:12px 0;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;overflow-wrap:anywhere}ul{padding-inline-start:25px}li{margin:6px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}.grid a{display:block;border:1px solid var(--line);border-radius:12px;padding:12px;font-weight:bold;background:var(--panel)}small{color:var(--muted)}pre{direction:ltr;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);padding:10px;border-radius:8px}code{direction:ltr;unicode-bidi:isolate}nav{display:flex;flex-wrap:wrap;gap:10px}.tag{display:inline-block;padding:3px 8px;border-radius:6px;background:var(--bg);font-size:.86em}</style><main><header><img src="'+BASE+'media/nabz42-heart.svg" width="36" height="36" alt="">'+link(BASE,'نبض هوش · سایت اصلی')+'<span> / </span>'+link(BASE+'ai/','داده‌های عمومی و AI')+'</header><h1>'+E(title)+'</h1>'+body+'<footer><p>منبع: نبض هوش؛ داده‌های ثبت‌شده، نه تضمین امنیت یا موجودی.</p></footer></main></html>'
+def record_html(r):
+    ev=r['evidence']; b='<article id="'+E(r['id'])+'"><h2>'+E(r['name'])+'</h2><span class="tag">'+E(r['category'])+'</span> <span class="tag">'+E(' / '.join(r['regions']))+'</span><p><strong>قیمت یا سهمیه: </strong>'+E(r['price'])+' · '+E(r['observed_raw'])+'</p><p>'+E(r['description'])+'</p><p><strong>ریسک: </strong>'+E(r['risk']['level'])+'؛ '+E(r['risk']['reason'])+'</p><p>پوشش شواهد: '+E(ev['completed'])+' از '+E(ev['total'])+'؛ نه احتمال امنیت.</p><p>'+E(r['terms'])+'</p>'
+    if r['access_steps']:b+='<ul>'+''.join('<li>'+E(x)+'</li>' for x in r['access_steps'])+'</ul>'
+    urls=([{'label':'مرجع ثبت‌شده','url':r['source_url']}] if r['source_url'] else [])+r['sources'];b+='<p>'+ ' · '.join(link(x['url'],x['label']) for x in urls)+'</p><p>'+link(r['article_url'],'پروندهٔ کامل در سایت')+'</p></article>';return b
+categories=sorted(set(r['category'] for r in records))
+category_links=[]
+for i,c in enumerate(categories,1):
+    rows=[r for r in records if r['category']==c]
+    # Keep individual readable pages small enough for retrieval clients.
+    for j in range(0,len(rows),30):
+        slug=f'catalog-{i}-{j//30+1}.html'
+        title=f'{c} · بخش {j//30+1} ({len(rows[j:j+30])} مورد)'
+        (AI/slug).write_text(page(title,''.join(record_html(r) for r in rows[j:j+30]),'ai/'+slug),encoding='utf-8')
+        category_links.append(link(slug,title))
+def price_text(r):
+    return '؛ '.join(k.replace('price_','')+': '+str(v) for k,v in r.items() if k.startswith('price_') and isinstance(v,(int,float))) or str(r.get('display_price') or 'قیمت عددی ثبت نشده')
+offer_links=[]
+for i in range(0,len(offers),40):
+    slug=f'offers-{i//40+1}.html'; rows=offers[i:i+40]
+    body=''.join('<article><h2>'+E(r.get('service'))+' · '+E(r.get('seller'))+'</h2><p>'+E(r.get('plan'))+' · '+E(r.get('market'))+'</p><p>'+E(price_text(r))+' · '+E(r.get('observed'))+' · '+E(r.get('status'))+'</p><p>'+E(r.get('notes'))+'</p><p>'+(link(r['source'],'منبع ثبت‌شده') if r.get('source') else 'بدون پیوند عمومی')+'</p></article>' for r in rows)
+    (AI/slug).write_text(page('مشاهدات قیمت و فروشندگان · '+str(i//40+1),body,'ai/'+slug),encoding='utf-8');offer_links.append(link(slug,'ردیف‌های '+str(i+1)+' تا '+str(i+len(rows))))
+method_html=''.join('<article><h2>'+E(r['title'])+'</h2><p>'+E(r['description'])+'</p><p>'+E(r['caution'])+'</p></article>' for r in methods)
+(AI/'methods.html').write_text(page('روش‌های دسترسی و بررسی ریسک',method_html,'ai/methods.html'),encoding='utf-8')
+source_html=''.join('<article><h2>'+link(r['site'],r['name'])+'</h2><p>'+E(r['scope'])+'</p><p>'+' · '.join(link(r[k],{'repo':'مخزن','api':'API عمومی','docs':'مستندات'}[k]) for k in ('repo','api','docs') if k in r)+((' · '+link('../api/v1/'+r['snapshot'],'آخرین snapshot')) if 'snapshot' in r else '')+'</p><small>'+E(r['mode'])+'</small></article>' for r in refs)
+(AI/'sources.html').write_text(page('منابع مکمل، API و پروژه‌های مشابه',source_html,'ai/sources.html'),encoding='utf-8')
+# Friendly index; links resolve on both hosts using relative paths.
+datasets_html='<div class="grid">'+''.join(link('../api/v1/'+r['id']+'.json',r['id']+' · '+str(r['count'])+' رکورد') for r in entries)+'</div>'
+external_html=''.join('<li>'+E(k)+' · '+E(v['count'])+' رکورد؛ '+E(v['retrieved_at'])+' · '+E(v['status'])+'</li>' for k,v in external.items())
+prompt='با استفاده از داده‌های عمومی نبض هوش در '+BASE+'ai/ و '+BASE+'api/v1/index.json، جدیدترین روش‌های قانونی و مشروط دسترسی به ابزارهای هوش مصنوعی را پیدا کن. برای هر مورد قیمت، واحد، کشور، تاریخ مشاهده، محدودیت، سطح ریسک و URL منبع را بیاور. قیمت اشتراک، بسته توکن، API ورودی/خروجی و GPU را جدا بررسی کن. قبل از نتیجه‌گیری قیمت روز را از منبع اصلی تطبیق بده؛ اگر دسترسی نداری صریح بگو.'
+body='<p>این صفحه و صفحات داده بدون JavaScript قابل خواندن‌اند. لینک اصلی سایت را می‌توان به یک مدل دارای دسترسی وب داد؛ این صفحه و API به آن امکان می‌دهند منابع، قیمت‌ها و تاریخ‌ها را مستقیم ببیند. دسترسی مدل به اینترنت و مجوز ابزارهایش لازم است.</p><section><h2>شروع سریع برای هوش مصنوعی</h2><p>'+link('../llms.txt','راهنمای ماشین‌خوان llms.txt')+' · '+link('../api/v1/index.json','فهرست API')+' · '+link('../api/v1/openapi.json','OpenAPI')+' · '+link('../rss.xml','RSS به‌روزرسانی‌ها')+'</p><pre dir="rtl" style="direction:rtl">'+E(prompt)+'</pre></section><section><h2>دیتاست‌های نبض</h2>'+datasets_html+'<p>'+link('../api/v1/catalog.csv','CSV ابزارها')+' · '+link('../api/v1/offers.csv','CSV قیمت‌ها')+' · '+link('../api/v1/gpu.csv','CSV GPU')+'</p><p>در API فایل‌های GET ثابت‌اند؛ جستجو و فیلتر سمت برنامه یا MCP انجام می‌شود. کلید یا ورود لازم نیست. درصد پوشش شواهد، احتمال امنیت یا کلاهبرداری نیست.</p></section><section><h2>مقاله‌های بدون JavaScript</h2><div class="grid">'+''.join(category_links)+'</div><h2>فهرست مشاهدات قیمت</h2><div class="grid">'+''.join(offer_links)+'</div><p>'+link('methods.html','روش‌های دسترسی و ارزیابی ریسک')+'</p></section><section><h2>منابع مشابه و به‌روز</h2><ul>'+external_html+'</ul><p>این دو snapshot از منابع عمومی دریافت می‌شوند و با آرشیو نبض ادغام قیمتی نشده‌اند. نسخه GitHub برای دو منبع بیرونی بازسازی روزانه دارد؛ ردیف‌های اختصاصی نبض فقط با ارائه شواهد جدید تغییر می‌کنند. تاریخ دریافت هر snapshot مستقل است.</p><p>'+link('sources.html','همه منابع، ریپوها و APIهای مرتبط')+'</p></section><section id="mcp"><h2>MCP برای برنامه‌های سازگار</h2><p>GitHub Pages اجرای POST MCP ندارد. رابط خواندنی محلی با SDK رسمی MCP از همین API عمومی استفاده می‌کند و بدون کلید یا خرید کار می‌کند. سرور HTTP عمومی روی GitHub نیست.</p><pre>git clone https://github.com/Haj-amirreza/nabz-ai-guide.git\ncd nabz-ai-guide\nuv run --with "mcp==1.29.0" python tools/nabz_mcp.py</pre><p>برای کلاینت MCP، فرمان uv و آرگومان‌های بالا را در پیکربندی stdio تنظیم کنید. '+link('nabz_mcp.py','دانلود فایل رابط MCP')+' · '+link('mcp-config.json','نمونه پیکربندی')+'</p></section><section><h2>محدودیت‌های داده</h2><p>قیمت ثبت‌شده ممکن است قدیمی باشد. قیمت تبلیغاتی، نظر کاربران، نرخ رسمی، API و GPU را با هم مقایسه نکن. آفرهای مشروط به کشور و حساب معتبر وابسته‌اند. عدم وجود شاهد مستقل نه نشانهٔ تقلب است و نه تضمین امنیت. مراجعه به منبع اصلی پیش از پرداخت ضروری است.</p></section>'
+(AI/'index.html').write_text(page('نبض هوش برای AI و توسعه‌دهندگان',body,'ai/'),encoding='utf-8')
+shutil.copyfile(Path(__file__).with_name('nabz_mcp.py'),AI/'nabz_mcp.py')
+write_json(AI/'mcp-config.json',{'mcpServers':{'nabz-ai-guide':{'command':'uv','args':['run','--with','mcp==1.29.0','python','/ABSOLUTE/PATH/nabz-ai-guide/tools/nabz_mcp.py']}}})
+(P/'llms.txt').write_text('# Nabz AI Guide (نبض هوش)\n\n> Persian AI access, offers, GPU, and public evidence directory. Prices are dated observations, not purchase or trust guarantees.\n\n## Start\n- [Readable HTML without JavaScript]('+BASE+'ai/)\n- [Public API manifest]('+BASE+'api/v1/index.json)\n- [Access methods]('+BASE+'ai/methods.html)\n- [Sources and comparable projects]('+BASE+'ai/sources.html)\n- [RSS updates]('+BASE+'rss.xml)\n\n## Datasets\n'+''.join('- ['+x['id']+']('+x['url']+'): '+str(x['count'])+' records; date '+str(x['as_of'])+'\n' for x in entries)+'\n## Interpretation\nAlways cite each record source and observation date. Evidence completeness does not estimate probability of fraud. Do not turn star ratings into satisfaction or compare API token prices with expiring credit packs or subscription prices. External model snapshots are not Nabz verification; verify source pricing and eligibility. Use the HTML index for category/offer pages, API files for structured extraction, and local MCP with compatible clients.\n',encoding='utf-8')
+# Actual RSS release items; daily refresh keeps distinct snapshot date and stable GUID by content.
+rss=ET.Element('rss',version='2.0'); ch=ET.SubElement(rss,'channel')
+for k,v in [('title','نبض هوش · به‌روزرسانی داده‌های عمومی'),('link',BASE),('description','انتشارهای داده، قیمت‌های ثبت‌شده و منابع مکمل؛ نه خبر تضمین‌شده خرید'),('language','fa'),('lastBuildDate',format_datetime(datetime.now(timezone.utc),usegmt=True))]:ET.SubElement(ch,k).text=v
+def item(title,description,guid,url,date):
+    i=ET.SubElement(ch,'item')
+    for k,v in [('title',title),('description',description),('link',url),('pubDate',format_datetime(datetime.fromisoformat(date.replace('Z','+00:00')),usegmt=True))]:ET.SubElement(i,k).text=v
+    ET.SubElement(i,'guid',isPermaLink='false').text=guid
+item('نسخه ۱۰.۵.۴۶ · API، RSS و MCP','دسترسی ماشین‌خوان به دیتاست نبض، روش‌ها، قیمت‌ها و شواهد با تاریخ و منبع.','nabz-release-10.5.46',BASE+'ai/',EDITION)
+item('به‌روزرسانی پلن جارویس اینترپرایس','قیمت اعلامی ۱۲۷٬۲۷۰٬۰۰۰ تومان برای ۱۸۰ روز و یک میلیارد توکن پایه؛ ۱۵٪ کش‌بک اعلامی. خرید آزمایش نشده.','jarvis-enterprise-2026-12-30',BASE+'?article=jarvis-api#guide',EDITION)
+for k,v in external.items():
+    if v['status']=='ok':
+        fingerprint=hashlib.sha256(json.dumps(v['results'],ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:20]
+        item('Snapshot بیرونی '+k,str(v['count'])+' رکورد منبع بیرونی. تاریخ دریافت: '+v['retrieved_at']+'. نرخ‌ها مستقل از دادهٔ نبض‌اند.','external-'+k+'-'+fingerprint,BASE+'api/v1/external/'+k+'.json',v['retrieved_at'])
+ET.ElementTree(rss).write(P/'rss.xml',encoding='utf-8',xml_declaration=True)
+# A separate sitemap; do not claim control over GitHub's domain-root robots policy.
+ns='http://www.sitemaps.org/schemas/sitemap/0.9';root=ET.Element('urlset',xmlns=ns)
+for slug in ['', 'ai/', *['ai/'+p.name for p in sorted(AI.glob('*.html')) if p.name!='index.html']]:
+    el=ET.SubElement(root,'url');ET.SubElement(el,'loc').text=BASE+slug
+ET.ElementTree(root).write(P/'sitemap.xml',encoding='utf-8',xml_declaration=True)
+# Main app link + machine-readable discovery. Preserve existing layout and source bundle.
+h=(P/'index.html').read_text(encoding='utf-8')
+if 'core-data-v46.json' not in h:
+    h=h.replace('core-data-v40.json','core-data-v46.json').replace('sw-v45.js','sw-v46.js')
+    h=h.replace('styles-v45.bundle.css?v=10.5.45','styles-v46.bundle.css?v=10.5.46').replace('app-v45.bundle.js?v=10.5.45','app-v45.bundle.js?v=10.5.46')
+    discover='<meta name="description" content="نبض هوش، دیتابیس عمومی ابزارها، روش‌های دسترسی، قیمت و شواهد با API و RSS"><link rel="alternate" type="application/rss+xml" title="نبض هوش RSS" href="rss.xml"><link rel="alternate" type="application/json" title="Public API" href="api/v1/index.json"><link rel="alternate" type="text/plain" title="LLM guide" href="llms.txt"><link rel="alternate" type="text/html" title="AI-readable data" href="ai/">'
+    schema={'@context':'https://schema.org','@type':'Dataset','name':'Nabz AI Guide','description':'Persian AI tools, dated offers, access methods and risk/evidence directory','url':BASE,'distribution':[{'@type':'DataDownload','contentUrl':x['url'],'encodingFormat':'application/json','name':x['id']} for x in entries]}
+    discover+='<script type="application/ld+json">'+json.dumps(schema,ensure_ascii=False).replace('<','\\u003c')+'</script>'
+    h=h.replace('</head>',discover+'</head>',1)
+    h=h.replace('برای استفاده از نبض هوش جاوااسکریپت مرورگر را فعال کنید.</p>','برای رابط تعاملی نبض هوش JavaScript را فعال کنید. داده‌ها بدون JavaScript: <a href="ai/">فهرست عمومی و روش‌های دسترسی</a> · <a href="api/v1/index.json">API</a> · <a href="rss.xml">RSS</a>.</p>',1)
+    h=h.replace('</section>\n<section id="reels"','<a class="nabz-ai-access" href="ai/"><span>داده‌های عمومی نبض برای هوش مصنوعی</span><small>API · RSS · MCP</small></a>\n</section>\n<section id="reels"',1)
+    (P/'index.html').write_text(h,encoding='utf-8')
+css=(P/'styles-v45.bundle.css').read_text(encoding='utf-8')+'\n.nabz-ai-access{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px;margin:14px 0;border:1px solid var(--nb44-line);border-radius:14px;background:var(--nb44-surface);color:var(--nb44-ink);text-decoration:none;font-weight:700;min-height:48px}.nabz-ai-access small{color:var(--nb44-link);font-size:.78rem}.nabz-ai-access:hover,.nabz-ai-access:focus-visible{outline:2px solid var(--nb44-button);outline-offset:2px}\n'
+(P/'styles-v46.bundle.css').write_text(css,encoding='utf-8')
+# Service worker never substitutes main index for the new independent HTML/API endpoints.
+sw=(P/'sw-v45.js').read_text().replace('nabz-assets-v45','nabz-assets-v46')
+sw=sw.replace("const nav=r.mode==='navigate';","const relative=u.pathname.slice(SCOPE.pathname.length);if(relative.startsWith('ai/')||relative.startsWith('api/')||['rss.xml','llms.txt','sitemap.xml'].includes(relative))return;\n const nav=r.mode==='navigate';")
+(P/'sw-v46.js').write_text(sw,encoding='utf-8')
+assert len(records)==357 and len(offers)==534 and len(gpu['results'])==132
+assert len(d['NARRATION'])==447 and all((API/'records'/(rid+'.json')).exists() for rid in ids if re.fullmatch('[a-zA-Z0-9_-]+',rid))
+print('API export:',[(x['id'],x['count']) for x in entries])

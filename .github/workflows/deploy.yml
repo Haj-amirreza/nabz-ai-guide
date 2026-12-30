@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
 permissions:
   contents: read
   pages: write
@@ -56,6 +58,12 @@ jobs:
           test -f site/styles-v45.bundle.css
           node --check site/app-v45.bundle.js
           node --check site/sw-v45.js
+          python3 tools/publish_api_v46.py site --refresh-external --external-required
+          test -f site/api/v1/index.json
+          test -f site/ai/index.html
+          test -f site/rss.xml
+          test -f site/llms.txt
+          node --check site/sw-v46.js
           touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v4
         with:
