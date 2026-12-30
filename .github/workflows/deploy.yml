@@ -28,6 +28,11 @@ jobs:
           python3 tools/minimal_ui_v39.py site
           test -f site/app-v39.bundle.js
           test -f site/styles-v39.bundle.css
+          python3 tools/velin_ui_v40.py site
+          test -f site/app-v40.bundle.js
+          test -f site/styles-v40.bundle.css
+          test -f site/core-data-v40.json.gz
+          node --check site/app-v40.bundle.js
           touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v4
         with:
