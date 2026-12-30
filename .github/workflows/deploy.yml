@@ -64,6 +64,12 @@ jobs:
           test -f site/rss.xml
           test -f site/llms.txt
           node --check site/sw-v46.js
+          python3 tools/browser_compat_v47.py site
+          test -f site/app-v47.bundle.js
+          test -f site/styles-v47.bundle.css
+          node --check site/app-v47.bundle.js
+          node --check site/sw-v47.js
+          node tools/test_browser_compat_v47.mjs site/app-v47.bundle.js
           touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v4
         with:
