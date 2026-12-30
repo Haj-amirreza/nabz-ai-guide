@@ -70,6 +70,11 @@ jobs:
           node --check site/app-v47.bundle.js
           node --check site/sw-v47.js
           node tools/test_browser_compat_v47.mjs site/app-v47.bundle.js
+          python3 tools/legacy_dialog_v48.py site
+          test -f site/vendor/LICENSE-dialog-polyfill.txt
+          node --check site/app-v48.bundle.js
+          node --check site/sw-v48.js
+          node tools/test_browser_compat_v47.mjs site/app-v48.bundle.js
           touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v4
         with:
