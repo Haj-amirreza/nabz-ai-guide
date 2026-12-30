@@ -47,6 +47,10 @@ jobs:
           test -f site/app-v43.bundle.js
           test -f site/styles-v43.bundle.css
           node --check site/app-v43.bundle.js
+          python3 tools/unify_ui_v44.py site
+          test -f site/app-v44.bundle.js
+          test -f site/styles-v44.bundle.css
+          node --check site/app-v44.bundle.js
           touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v4
         with:
