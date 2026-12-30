@@ -25,6 +25,9 @@ jobs:
           mkdir site
           tar -xzf nabz-site.tar.gz -C site
           test -f site/index.html
+          python3 tools/minimal_ui_v39.py site
+          test -f site/app-v39.bundle.js
+          test -f site/styles-v39.bundle.css
           touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v4
         with:
