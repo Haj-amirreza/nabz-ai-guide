@@ -38,6 +38,11 @@ jobs:
           test -f site/styles-v41.bundle.css
           test -f site/media/nabz-heart-v41.svg
           node --check site/app-v41.bundle.js
+          python3 tools/pixel_art_v42.py site
+          test -f site/app-v42.bundle.js
+          test -f site/styles-v42.bundle.css
+          test -f site/media/nabz42-heart.svg
+          node --check site/app-v42.bundle.js
           touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v4
         with:
