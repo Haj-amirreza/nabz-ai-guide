@@ -88,6 +88,12 @@ jobs:
           node --check site/sw-v50.js
           node tools/test_browser_compat_v47.mjs site/app-v50.bundle.js
           python3 tools/test_activation_v50.py site
+          python3 tools/publish_api_v46.py site --expand-activation --seller-quotes --external-required
+          python3 tools/finalize_seller_quotes_v51.py site
+          node --check site/app-v51.bundle.js
+          node --check site/sw-v51.js
+          node tools/test_browser_compat_v47.mjs site/app-v51.bundle.js
+          python3 tools/test_seller_quotes_v51.py site
           touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v4
         with:
