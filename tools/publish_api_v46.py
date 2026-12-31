@@ -15,7 +15,8 @@ AP.add_argument('--external-required',action='store_true')
 AP.add_argument('--expand-activation',action='store_true')
 AP.add_argument('--seller-quotes',action='store_true')
 AP.add_argument('--rayka-ad',action='store_true')
-A=AP.parse_args(); P=Path(A.dist); BASE='https://haj-amirreza.github.io/nabz-ai-guide/'; VERSION='10.5.52' if A.rayka_ad else '10.5.51' if A.seller_quotes else '10.5.50' if A.expand_activation else '10.5.49'; EDITION='2026-12-30T13:03:00Z'; NOW=datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00','Z')
+AP.add_argument('--aisubs',action='store_true')
+A=AP.parse_args(); P=Path(A.dist); BASE='https://haj-amirreza.github.io/nabz-ai-guide/'; VERSION='10.5.54' if A.aisubs else '10.5.52' if A.rayka_ad else '10.5.51' if A.seller_quotes else '10.5.50' if A.expand_activation else '10.5.49'; EDITION='2026-12-30T13:03:00Z'; NOW=datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00','Z')
 API=P/'api/v1'; AI=P/'ai'; API.mkdir(parents=True,exist_ok=True); AI.mkdir(exist_ok=True)
 def write_json(path,x):
     path.parent.mkdir(parents=True,exist_ok=True)
@@ -79,6 +80,11 @@ if A.seller_quotes:
     from seller_quotes_v51 import DATA as BASE_QUOTES,merge as merge_quotes,dataset as quote_dataset
     quote_input=BASE_QUOTES+json.loads(Path(__file__).with_name('rayka_ad_v52.json').read_text(encoding='utf-8')) if A.rayka_ad else BASE_QUOTES
     quote_count=merge_quotes(d,quote_input)
+aisubs_catalog=aisubs_offers=0
+if A.aisubs:
+    assert A.rayka_ad and A.seller_quotes
+    from aisubs_market_v54 import merge as merge_aisubs,dataset as aisubs_dataset,STATS as AISUBS_STATS,body_html as aisubs_html
+    aisubs_catalog,aisubs_offers=merge_aisubs(d)
 # Source-verified sixth Jarvis pack, explicitly not a metered model input/output tariff.
 jarvis=d['LIVE_MARKET']['rows']
 if not any(r.get('seller')=='جارویس' and r.get('price_toman')==127270000 for r in jarvis):
@@ -206,6 +212,12 @@ if A.seller_quotes:
     quotes=dat('seller-quotes',quote_dataset(quote_input),'2026-12-31','Dated Iranian seller catalog and quotation observations. Business links identify sellers, not published evidence of private quotes. Prices cover stated period; null means unknown. Quote expired or unavailable is not current inventory. No purchase or authorization verified.')
     csv_export('seller-quotes',quotes['results'],['id','seller','service','price_toman','period_days','delivery','delivery_label','guarantee','stock','status','risk','source_type','source_label','source','observed','notes','article_url'])
     datasets.append(quotes)
+if A.aisubs:
+    aisubs=dat('aisubs-market',aisubs_dataset(),'2026-12-31','Telegram bot menu prices and self-reported seller stats. No key, usage, model identity, independent sales or authorization verification. Token package is not metered official API pricing.')
+    aisubs['seller_stats']=AISUBS_STATS
+    write_json(API/'aisubs-market.json',aisubs)
+    csv_export('aisubs-market',aisubs['results'],['id','seller','service','plan','price_usd','price_idr','price_cny','price_rub','token_count','image_count','usd_per_million_claimed_tokens','stock','stock_source','status','observed_local','source','risk','authorization','article_url'])
+    datasets.append(aisubs)
 entries=[{'id':x['dataset'],'count':x['count'],'as_of':x['source_data_as_of'],'url':BASE+'api/v1/'+x['dataset']+'.json','notice':x['notice']} for x in datasets]
 entries += [{'id':'external/'+k,'count':v['count'],'as_of':v['retrieved_at'],'status':v['status'],'url':BASE+'api/v1/external/'+k+'.json','notice':v['price_basis']} for k,v in external.items()]
 manifest={'schema_version':'1.0','site_version':VERSION,'title':'Nabz AI Guide / نبض هوش','url':BASE,'ai_readable_html':BASE+'ai/','rss':BASE+'rss.xml','llms_txt':BASE+'llms.txt','openapi':BASE+'api/v1/openapi.json','mcp':{'type':'local_stdio','source': 'https://github.com/Haj-amirreza/nabz-ai-guide/blob/main/tools/nabz_mcp.py','setup':BASE+'ai/#mcp','remote_http_endpoint':None},'source_data_policy':'Dated public evidence. Do not infer safety from completeness; do not compare incomparable units. External snapshots refreshed separately.','datasets':entries}
@@ -225,6 +237,8 @@ def record_html(r):
     ev=r['evidence']; b='<article id="'+E(r['id'])+'"><h2>'+E(r['name'])+'</h2><span class="tag">'+E(r['category'])+'</span> <span class="tag">'+E(' / '.join(r['regions']))+'</span><p><strong>قیمت یا سهمیه: </strong>'+E(r['price'])+' · '+E(r['observed_raw'])+'</p><p>'+E(r['description'])+'</p><p><strong>ریسک: </strong>'+E(r['risk']['level'])+'؛ '+E(r['risk']['reason'])+'</p><p>پوشش شواهد: '+E(ev['completed'])+' از '+E(ev['total'])+'؛ نه احتمال امنیت.</p><p>'+E(r['terms'])+'</p>'
     if r['access_steps']:b+='<ul>'+''.join('<li>'+E(x)+'</li>' for x in r['access_steps'])+'</ul>'
     urls=([{'label':'مرجع ثبت‌شده','url':r['source_url']}] if r['source_url'] else [])+r['sources'];b+='<p>'+ ' · '.join(link(x['url'],x['label']) for x in urls)+'</p><p>'+link(r['article_url'],'پروندهٔ کامل در سایت')+'</p></article>';return b
+if A.aisubs:
+    (AI/'aisubs-market.html').write_text(page('AISUBS GLOBAL · آمار و قیمت‌های ثبت‌شده',aisubs_html(),'ai/aisubs-market.html'),encoding='utf-8')
 # Dedicated, linkable directory. All records also occur in normal catalog and offers.
 sections=[
  ('پیشنهادهای رسمی و شرکای واجد شرایط',[r for r in free_records if r['kind']=='official' and r['method']!='expired']),
@@ -287,7 +301,7 @@ datasets_html='<div class="grid">'+''.join(link('../api/v1/'+r['id']+'.json',r['
 external_html=''.join('<li>'+E(k)+' · '+E(v['count'])+' رکورد؛ '+E(v['retrieved_at'])+' · '+E(v['status'])+'</li>' for k,v in external.items())
 prompt='با استفاده از داده‌های عمومی نبض هوش در '+BASE+'ai/ و '+BASE+'api/v1/index.json، جدیدترین روش‌های قانونی و مشروط دسترسی به ابزارهای هوش مصنوعی را پیدا کن. برای هر مورد قیمت، واحد، کشور، تاریخ مشاهده، محدودیت، سطح ریسک و URL منبع را بیاور. قیمت اشتراک، بسته توکن، API ورودی/خروجی و GPU را جدا بررسی کن. قبل از نتیجه‌گیری قیمت روز را از منبع اصلی تطبیق بده؛ اگر دسترسی نداری صریح بگو.'
 body='<p>این صفحه و صفحات داده بدون JavaScript قابل خواندن‌اند. لینک اصلی سایت را می‌توان به یک مدل دارای دسترسی وب داد؛ این صفحه و API به آن امکان می‌دهند منابع، قیمت‌ها و تاریخ‌ها را مستقیم ببیند. دسترسی مدل به اینترنت و مجوز ابزارهایش لازم است.</p><section><h2>شروع سریع برای هوش مصنوعی</h2><p>'+link('../llms.txt','راهنمای ماشین‌خوان llms.txt')+' · '+link('../api/v1/index.json','فهرست API')+' · '+link('../api/v1/openapi.json','OpenAPI')+' · '+link('../rss.xml','RSS به‌روزرسانی‌ها')+'</p><pre dir="rtl" style="direction:rtl">'+E(prompt)+'</pre></section><section><h2>دیتاست‌های نبض</h2>'+datasets_html+'<p>'+link('../api/v1/catalog.csv','CSV ابزارها')+' · '+link('../api/v1/offers.csv','CSV قیمت‌ها')+' · '+link('../api/v1/gpu.csv','CSV GPU')+'</p><p>در API فایل‌های GET ثابت‌اند؛ جستجو و فیلتر سمت برنامه یا MCP انجام می‌شود. کلید یا ورود لازم نیست. درصد پوشش شواهد، احتمال امنیت یا کلاهبرداری نیست.</p></section><section><h2>مقاله‌های بدون JavaScript</h2><div class="grid">'+''.join(category_links)+'</div><h2>فهرست مشاهدات قیمت</h2><div class="grid">'+''.join(offer_links)+'</div><p>'+link('methods.html','روش‌های دسترسی و ارزیابی ریسک')+'</p></section><section><h2>منابع مشابه و به‌روز</h2><ul>'+external_html+'</ul><p>این دو snapshot از منابع عمومی دریافت می‌شوند و با آرشیو نبض ادغام قیمتی نشده‌اند. نسخه GitHub برای دو منبع بیرونی بازسازی روزانه دارد؛ ردیف‌های اختصاصی نبض فقط با ارائه شواهد جدید تغییر می‌کنند. تاریخ دریافت هر snapshot مستقل است.</p><p>'+link('sources.html','همه منابع، ریپوها و APIهای مرتبط')+'</p></section><section id="mcp"><h2>MCP برای برنامه‌های سازگار</h2><p>GitHub Pages اجرای POST MCP ندارد. رابط خواندنی محلی با SDK رسمی MCP از همین API عمومی استفاده می‌کند و بدون کلید یا خرید کار می‌کند. سرور HTTP عمومی روی GitHub نیست.</p><pre>git clone https://github.com/Haj-amirreza/nabz-ai-guide.git\ncd nabz-ai-guide\nuv run --with "mcp==1.29.0" python tools/nabz_mcp.py</pre><p>برای کلاینت MCP، فرمان uv و آرگومان‌های بالا را در پیکربندی stdio تنظیم کنید. '+link('nabz_mcp.py','دانلود فایل رابط MCP')+' · '+link('mcp-config.json','نمونه پیکربندی')+'</p></section><section><h2>محدودیت‌های داده</h2><p>قیمت ثبت‌شده ممکن است قدیمی باشد. قیمت تبلیغاتی، نظر کاربران، نرخ رسمی، API و GPU را با هم مقایسه نکن. آفرهای مشروط به کشور و حساب معتبر وابسته‌اند. عدم وجود شاهد مستقل نه نشانهٔ تقلب است و نه تضمین امنیت. مراجعه به منبع اصلی پیش از پرداخت ضروری است.</p></section>'
-(AI/'index.html').write_text(page('نبض هوش برای AI و توسعه‌دهندگان',('<section><h2>'+link('seller-quotes.html','استعلام فروشندگان ایران · ۱۰ دی')+'</h2><p>قیمت، مدت، ضمانت و نوع حساب؛ شواهد مستقل از اعتماد.</p></section>' if A.seller_quotes else '')+('<section><h2>'+link('activation-offers.html','آفر و فعال‌سازی همه سرویس‌ها')+'</h2><p>ایران، چین و جهان؛ رسمی، بازار و آرشیو.</p></section>' if A.expand_activation else '')+'<section><h2>جدید: '+link('free-offers.html','ChatGPT Free Offer')+'</h2><p>پیشنهادهای رسمی، کارمزدها و شواهد بازار ایران و جهان به تفکیک.</p></section>'+body,'ai/'),encoding='utf-8')
+(AI/'index.html').write_text(page('نبض هوش برای AI و توسعه‌دهندگان',('<section><h2>'+link('aisubs-market.html','AISUBS GLOBAL · آمار و قیمت')+'</h2><p>منوی ربات و آمار ادعایی؛ کلید غیررسمی و ریسک مستقل از قیمت.</p></section>' if A.aisubs else '')+('<section><h2>'+link('seller-quotes.html','استعلام فروشندگان ایران · ۱۰ دی')+'</h2><p>قیمت، مدت، ضمانت و نوع حساب؛ شواهد مستقل از اعتماد.</p></section>' if A.seller_quotes else '')+('<section><h2>'+link('activation-offers.html','آفر و فعال‌سازی همه سرویس‌ها')+'</h2><p>ایران، چین و جهان؛ رسمی، بازار و آرشیو.</p></section>' if A.expand_activation else '')+'<section><h2>جدید: '+link('free-offers.html','ChatGPT Free Offer')+'</h2><p>پیشنهادهای رسمی، کارمزدها و شواهد بازار ایران و جهان به تفکیک.</p></section>'+body,'ai/'),encoding='utf-8')
 shutil.copyfile(Path(__file__).with_name('nabz_mcp.py'),AI/'nabz_mcp.py')
 write_json(AI/'mcp-config.json',{'mcpServers':{'nabz-ai-guide':{'command':'uv','args':['run','--with','mcp==1.29.0','python','/ABSOLUTE/PATH/nabz-ai-guide/tools/nabz_mcp.py']}}})
 (P/'llms.txt').write_text('# Nabz AI Guide (نبض هوش)\n\n> Persian AI access, offers, GPU, and public evidence directory. Prices are dated observations, not purchase or trust guarantees.\n\n## Start\n- [Readable HTML without JavaScript]('+BASE+'ai/)\n- [Public API manifest]('+BASE+'api/v1/index.json)\n- [Access methods]('+BASE+'ai/methods.html)\n- [Sources and comparable projects]('+BASE+'ai/sources.html)\n- [RSS updates]('+BASE+'rss.xml)\n\n## Datasets\n'+''.join('- ['+x['id']+']('+x['url']+'): '+str(x['count'])+' records; date '+str(x['as_of'])+'\n' for x in entries)+'\n## Interpretation\nAlways cite each record source and observation date. Evidence completeness does not estimate probability of fraud. Do not turn star ratings into satisfaction or compare API token prices with expiring credit packs or subscription prices. External model snapshots are not Nabz verification; verify source pricing and eligibility. Use the HTML index for category/offer pages, API files for structured extraction, and local MCP with compatible clients.\n',encoding='utf-8')
@@ -303,6 +317,7 @@ item('به‌روزرسانی پلن جارویس اینترپرایس','قیم�
 item('Free Offer چت‌جی‌پی‌تی · رصد ایران و جهان','۱۸ پرونده جدید؛ پیشنهادهای رسمی، تاریخی و آگهی‌های واسطه با کارمزد جدا و شواهد محدود.','free-offers-2026-12-31',BASE+'ai/free-offers.html','2026-12-31T14:30:00Z')
 if A.expand_activation: item('آفر و فعال‌سازی سایر سرویس‌های هوش مصنوعی','۴۲ پرونده تازه؛ ایران، چین و پیشنهادهای رسمی جهان. شواهد و تاریخ مستقل؛ بدون آزمون خرید.','activation-offers-2026-12-31',BASE+'ai/activation-offers.html','2026-12-31T14:41:00Z')
 if A.seller_quotes: item('استعلام قیمت فروشندگان ایرانی · ۱۰ دی',str(quote_count)+' مشاهده قیمت و موجودی؛ پلاس، پرو، گو، بیزنس و جمنای؛ شرط و ریسک جدا.','seller-quotes-2026-12-31',BASE+'ai/seller-quotes.html','2026-12-31T16:44:00Z')
+if A.aisubs: item('AISUBS GLOBAL · آمار و منوی قیمت ثبت‌شده','۲۸ مشاهده منو، ۶ بسته Astra؛ آمار ادعایی و منشأ کلید تأیید نشده.','aisubs-2026-12-31',BASE+'ai/aisubs-market.html','2026-12-31T20:36:00Z')
 for k,v in external.items():
     if v['status']=='ok':
         fingerprint=hashlib.sha256(json.dumps(v['results'],ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:20]
@@ -331,6 +346,7 @@ css=(P/'styles-v45.bundle.css').read_text(encoding='utf-8')+'\n.nabz-ai-access{d
 sw=(P/'sw-v45.js').read_text().replace('nabz-assets-v45','nabz-assets-v46')
 sw=sw.replace("const nav=r.mode==='navigate';","const relative=u.pathname.slice(SCOPE.pathname.length);if(relative.startsWith('ai/')||relative.startsWith('api/')||['rss.xml','llms.txt','sitemap.xml'].includes(relative))return;\n const nav=r.mode==='navigate';")
 (P/'sw-v46.js').write_text(sw,encoding='utf-8')
-assert len(records)==357+free_count+activation_count+quote_count and len(offers)==534+free_count+activation_count+quote_count and len(gpu['results'])==132
+assert len(records)==357+free_count+activation_count+quote_count+aisubs_catalog and len(offers)==534+free_count+activation_count+quote_count+aisubs_offers and len(gpu['results'])==132
 assert len(d['NARRATION'])==447 and all((API/'records'/(rid+'.json')).exists() for rid in ids if re.fullmatch('[a-zA-Z0-9_-]+',rid))
 print('API export:',[(x['id'],x['count']) for x in entries])
+

@@ -114,6 +114,20 @@ jobs:
           python3 -m pip install --quiet playwright==1.51.0
           python3 -m playwright install --with-deps chromium
           python3 tools/test_components_browser_v53.py site
+      - name: AISUBS snapshot and scientific reel motion
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp site/ai/seller-quotes.html "$RUNNER_TEMP/nabz-v53-quotes.html"
+          python3 tools/publish_api_v46.py site --expand-activation --seller-quotes --rayka-ad --aisubs --external-required
+          cp "$RUNNER_TEMP/nabz-v53-quotes.html" site/ai/seller-quotes.html
+          python3 tools/finalize_aisubs_manim_v54.py site
+          node --check site/app-v54.bundle.js
+          node --check site/sw-v54.js
+          node tools/test_browser_compat_v47.mjs site/app-v54.bundle.js
+          node tools/test_manim_logic_v54.mjs
+          python3 tools/test_aisubs_manim_v54.py site
+          python3 tools/test_manim_browser_v54.py site
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site

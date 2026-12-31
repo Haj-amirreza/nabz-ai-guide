@@ -1,0 +1,19 @@
+/* Original vector art re-created from Manim's conceptual motion primitives. */
+#reel-player .mn54-svg{display:block;width:100%;height:100%;max-height:100%;overflow:visible;font-family:inherit;pointer-events:none;color:var(--slide-ink)}
+#reel-player .mn54-svg [data-mn-draw]{stroke-dasharray:1;stroke-dashoffset:0}
+#reel-player .mn54-svg [data-mn-fade]{transform-origin:center;transform-box:fill-box}
+#reel-player .v31-art-box:has(.mn54-hero){padding:clamp(4px,1vw,12px);background:var(--slide-panel);border:1px solid var(--slide-line);border-radius:16px}
+#reel-player .v33-route-art:has(.mn54-route){display:grid;place-items:center;min-height:80px}
+#reel-player .v33-proof .mn54-proof{max-width:100%;max-height:190px}
+#reel-player .v33-chart-wrap .mn54-proof{width:100%;height:100%}
+#reel-player .v33-score-text{pointer-events:none}
+#reel-player .nabz-art-wait .n53-orb{width:40px;height:40px;display:inline-grid;flex:none}
+html[data-n53-glass=on] #reel-player .reel-rail button{border:1px solid var(--slide-line);border-radius:999px;background:var(--slide-panel);color:var(--slide-ink)}
+#reel-player .reel-rail button:active{transform:scale(.94)}
+html[data-n53-glass=off] #reel-player .reel-rail button{backdrop-filter:none!important}
+@media(max-width:480px){#reel-player .mn54-svg{max-height:100%;min-width:0}#reel-player .v33-route-art:has(.mn54-route){min-height:54px}}
+@media(prefers-reduced-motion:reduce){#reel-player .mn54-svg [data-mn-draw]{stroke-dashoffset:0!important}#reel-player .mn54-svg [data-mn-fade]{opacity:1!important;transform:none!important}#reel-player .reel-rail button:active{transform:none}}
+#reel-player #reel-slide .nabz-art-wait .n53-orb i{width:5px;height:5px;padding:0;border:0;border-radius:50%;background:var(--slide-accent);animation:n53-orbit 1s ease-in-out infinite alternate;animation-delay:calc(var(--n53-i)*-45ms)}
+#reel-player[data-motion-preset] #reel-slide .mn54-svg{animation:none}
+html.n53-background #reel-player #reel-slide .nabz-art-wait .n53-orb i{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){#reel-player #reel-slide .nabz-art-wait .n53-orb i{animation:none!important;opacity:.65}}

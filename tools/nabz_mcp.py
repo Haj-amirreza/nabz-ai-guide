@@ -76,5 +76,12 @@ def search_external_models(query:str,source:str="openrouter",limit:int=20,offset
     data=read("external/"+source+".json")
     rows=[r for r in data["results"] if matches(r,query,["model","id","provider","name","canonical_id"])]
     return {"source":data["source"],"retrieved_at":data.get("retrieved_at"),"status":data["status"],"price_basis":data["price_basis"],**page(rows,limit,offset)}
+@mcp.tool()
+def aisubs_market(query:str="",limit:int=20,offset:int=0)->dict:
+    """Read AISUBS seller self-reported statistics and dated menu offers, not verified API pricing or purchase routes."""
+    data=read("aisubs-market.json")
+    rows=[r for r in data["results"] if matches(r,query,["service","plan","status","display_price"])]
+    return {"seller_stats":data.get("seller_stats"),"notice":data.get("notice"),**result(rows,limit,offset)}
 if __name__=="__main__":
     mcp.run(transport="stdio")
+
