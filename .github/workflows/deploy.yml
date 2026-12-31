@@ -100,7 +100,20 @@ jobs:
           node --check site/sw-v52.js
           node tools/test_browser_compat_v47.mjs site/app-v52.bundle.js
           python3 tools/test_rayka_v52.py site
+          python3 tools/components_upgrade_v53.py site
+          node --check site/app-v53.bundle.js
+          node --check site/sw-v53.js
+          node tools/test_browser_compat_v47.mjs site/app-v53.bundle.js
+          node tools/test_components_logic_v53.mjs site/app-v53.bundle.js
+          python3 tools/test_components_v53.py site
           touch site/.nojekyll
+      - name: Test real Chromium desktop and mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet playwright==1.51.0
+          python3 -m playwright install --with-deps chromium
+          python3 tools/test_components_browser_v53.py site
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site
