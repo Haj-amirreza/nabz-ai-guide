@@ -82,6 +82,12 @@ jobs:
           node --check site/sw-v49.js
           node tools/test_browser_compat_v47.mjs site/app-v49.bundle.js
           python3 tools/test_free_offer_v49.py site
+          python3 tools/publish_api_v46.py site --expand-activation --external-required
+          python3 tools/finalize_activation_v50.py site
+          node --check site/app-v50.bundle.js
+          node --check site/sw-v50.js
+          node tools/test_browser_compat_v47.mjs site/app-v50.bundle.js
+          python3 tools/test_activation_v50.py site
           touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v4
         with:
