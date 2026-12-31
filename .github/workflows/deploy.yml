@@ -75,6 +75,13 @@ jobs:
           node --check site/app-v48.bundle.js
           node --check site/sw-v48.js
           node tools/test_browser_compat_v47.mjs site/app-v48.bundle.js
+          python3 tools/finalize_free_offer_v49.py site
+          test -f site/api/v1/free-offers.json
+          test -f site/ai/free-offers.html
+          node --check site/app-v49.bundle.js
+          node --check site/sw-v49.js
+          node tools/test_browser_compat_v47.mjs site/app-v49.bundle.js
+          python3 tools/test_free_offer_v49.py site
           touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v4
         with:

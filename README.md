@@ -6,6 +6,8 @@
 - [داده‌ها و صفحه بدون جاوااسکریپت برای AI](https://haj-amirreza.github.io/nabz-ai-guide/ai/)
 - [API عمومی و فهرست دیتاست‌ها](https://haj-amirreza.github.io/nabz-ai-guide/api/v1/index.json)
 - [OpenAPI](https://haj-amirreza.github.io/nabz-ai-guide/api/v1/openapi.json)
+- [ChatGPT Free Offer: روش‌ها و آگهی‌های بازار](https://haj-amirreza.github.io/nabz-ai-guide/ai/free-offers.html)
+- [Free Offer JSON](https://haj-amirreza.github.io/nabz-ai-guide/api/v1/free-offers.json)
 - [RSS](https://haj-amirreza.github.io/nabz-ai-guide/rss.xml)
 - [llms.txt](https://haj-amirreza.github.io/nabz-ai-guide/llms.txt)
 

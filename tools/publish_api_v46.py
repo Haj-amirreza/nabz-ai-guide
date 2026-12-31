@@ -12,7 +12,7 @@ AP=argparse.ArgumentParser()
 AP.add_argument('dist',nargs='?',default='dist')
 AP.add_argument('--refresh-external',action='store_true')
 AP.add_argument('--external-required',action='store_true')
-A=AP.parse_args(); P=Path(A.dist); BASE='https://haj-amirreza.github.io/nabz-ai-guide/'; VERSION='10.5.46'; EDITION='2026-12-30T13:03:00Z'; NOW=datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00','Z')
+A=AP.parse_args(); P=Path(A.dist); BASE='https://haj-amirreza.github.io/nabz-ai-guide/'; VERSION='10.5.49'; EDITION='2026-12-30T13:03:00Z'; NOW=datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00','Z')
 API=P/'api/v1'; AI=P/'ai'; API.mkdir(parents=True,exist_ok=True); AI.mkdir(exist_ok=True)
 def write_json(path,x):
     path.parent.mkdir(parents=True,exist_ok=True)
@@ -64,6 +64,8 @@ def csv_export(name,rows,fields):
                 return v
             w.writerow({k:cell(row.get(k)) for k in fields})
 d=json.loads((P/'core-data-v40.json').read_text(encoding='utf-8'))
+from free_offer_v49 import merge as merge_free_offers
+free_count=merge_free_offers(d)
 # Source-verified sixth Jarvis pack, explicitly not a metered model input/output tariff.
 jarvis=d['LIVE_MARKET']['rows']
 if not any(r.get('seller')=='جارویس' and r.get('price_toman')==127270000 for r in jarvis):
@@ -173,7 +175,10 @@ for name,url,parse,basis in [('openrouter','https://openrouter.ai/api/v1/models'
     if name=='models-dev':obj['license']='MIT';obj['license_notice']=BASE+'api/v1/external/LICENSE-models-dev.txt'
     write_json(filename,obj);external[name]=obj
 shutil.copyfile(Path(__file__).with_name('LICENSE-models-dev.txt'),API/'external/LICENSE-models-dev.txt')
-datasets=[cat,off,gpu,meth,cases,ir,providers,src]
+free_records=[r for r in records if r['id'].startswith('freeoffer-') or r['id'] in ('revolutgo','indiago')]
+free_offers=dat('free-offers',free_records,'2026-12-31','Official account offers and partner trials, historical offers, Iranian seller observations and international card-provider limitations. No purchase tested. Fees are not subscription prices.')
+csv_export('free-offers',free_records,['id','name','regions','price','amount','currency','kind','method','observed_raw','risk','evidence','source_url','sources','article_url'])
+datasets=[cat,off,gpu,meth,cases,ir,providers,src,free_offers]
 entries=[{'id':x['dataset'],'count':x['count'],'as_of':x['source_data_as_of'],'url':BASE+'api/v1/'+x['dataset']+'.json','notice':x['notice']} for x in datasets]
 entries += [{'id':'external/'+k,'count':v['count'],'as_of':v['retrieved_at'],'status':v['status'],'url':BASE+'api/v1/external/'+k+'.json','notice':v['price_basis']} for k,v in external.items()]
 manifest={'schema_version':'1.0','site_version':VERSION,'title':'Nabz AI Guide / نبض هوش','url':BASE,'ai_readable_html':BASE+'ai/','rss':BASE+'rss.xml','llms_txt':BASE+'llms.txt','openapi':BASE+'api/v1/openapi.json','mcp':{'type':'local_stdio','source': 'https://github.com/Haj-amirreza/nabz-ai-guide/blob/main/tools/nabz_mcp.py','setup':BASE+'ai/#mcp','remote_http_endpoint':None},'source_data_policy':'Dated public evidence. Do not infer safety from completeness; do not compare incomparable units. External snapshots refreshed separately.','datasets':entries}
@@ -193,6 +198,16 @@ def record_html(r):
     ev=r['evidence']; b='<article id="'+E(r['id'])+'"><h2>'+E(r['name'])+'</h2><span class="tag">'+E(r['category'])+'</span> <span class="tag">'+E(' / '.join(r['regions']))+'</span><p><strong>قیمت یا سهمیه: </strong>'+E(r['price'])+' · '+E(r['observed_raw'])+'</p><p>'+E(r['description'])+'</p><p><strong>ریسک: </strong>'+E(r['risk']['level'])+'؛ '+E(r['risk']['reason'])+'</p><p>پوشش شواهد: '+E(ev['completed'])+' از '+E(ev['total'])+'؛ نه احتمال امنیت.</p><p>'+E(r['terms'])+'</p>'
     if r['access_steps']:b+='<ul>'+''.join('<li>'+E(x)+'</li>' for x in r['access_steps'])+'</ul>'
     urls=([{'label':'مرجع ثبت‌شده','url':r['source_url']}] if r['source_url'] else [])+r['sources'];b+='<p>'+ ' · '.join(link(x['url'],x['label']) for x in urls)+'</p><p>'+link(r['article_url'],'پروندهٔ کامل در سایت')+'</p></article>';return b
+# Dedicated, linkable directory. All records also occur in normal catalog and offers.
+sections=[
+ ('پیشنهادهای رسمی و شرکای واجد شرایط',[r for r in free_records if r['kind']=='official' and r['method']!='expired']),
+ ('ایران · آگهی‌ها و سرنخ‌های بازار',[r for r in free_records if r['kind']=='market' and 'ایران' in r['regions']]),
+ ('بازار بین‌المللی · خدمات پرداخت و محدودیت‌ها',[r for r in free_records if r['kind']=='market' and 'ایران' not in r['regions']]),
+ ('کمپین‌های پایان‌یافته',[r for r in free_records if r['kind']=='official' and r['method']=='expired'])
+]
+intro='<section><p>Free Offer به معنی پیشنهاد مشروط و موقت در یک حساب واجد شرایط است، نه طرح Free و نه اشتراک تضمینی. قیمت ۰ دلار فقط در تأیید رسمی حساب معتبر است. مبلغ ۲٫۵ دلار کوثر پی ادعای کارمزد واسطه است؛ خرید، هویت و اعتبار آن تأیید نشده. برای استفاده از آفر، شرایط کشور، کارت و حساب واقعی باید رعایت شود.</p><p>رمز، کد تأیید، نشست و دسترسی از راه دور را به فروشنده نده. اگر قیمت مورد انتظار در تسویه رسمی نیست، خرید را متوقف کن. درصد پوشش شواهد احتمال بی‌خطر بودن نیست.</p><p>'+link('../api/v1/free-offers.json','دیتاست JSON')+' · '+link('../api/v1/free-offers.csv','CSV')+'</p><nav>'+''.join(link('#group-'+str(i),title) for i,(title,_) in enumerate(sections))+'</nav></section>'
+body_free=intro+''.join('<h2 id="group-'+str(i)+'">'+E(title)+' · '+str(len(rows))+'</h2>'+''.join(record_html(r) for r in rows) for i,(title,rows) in enumerate(sections))
+(AI/'free-offers.html').write_text(page('ChatGPT Free Offer · راه‌ها، قیمت و شواهد',body_free,'ai/free-offers.html'),encoding='utf-8')
 categories=sorted(set(r['category'] for r in records))
 category_links=[]
 for i,c in enumerate(categories,1):
@@ -219,7 +234,7 @@ datasets_html='<div class="grid">'+''.join(link('../api/v1/'+r['id']+'.json',r['
 external_html=''.join('<li>'+E(k)+' · '+E(v['count'])+' رکورد؛ '+E(v['retrieved_at'])+' · '+E(v['status'])+'</li>' for k,v in external.items())
 prompt='با استفاده از داده‌های عمومی نبض هوش در '+BASE+'ai/ و '+BASE+'api/v1/index.json، جدیدترین روش‌های قانونی و مشروط دسترسی به ابزارهای هوش مصنوعی را پیدا کن. برای هر مورد قیمت، واحد، کشور، تاریخ مشاهده، محدودیت، سطح ریسک و URL منبع را بیاور. قیمت اشتراک، بسته توکن، API ورودی/خروجی و GPU را جدا بررسی کن. قبل از نتیجه‌گیری قیمت روز را از منبع اصلی تطبیق بده؛ اگر دسترسی نداری صریح بگو.'
 body='<p>این صفحه و صفحات داده بدون JavaScript قابل خواندن‌اند. لینک اصلی سایت را می‌توان به یک مدل دارای دسترسی وب داد؛ این صفحه و API به آن امکان می‌دهند منابع، قیمت‌ها و تاریخ‌ها را مستقیم ببیند. دسترسی مدل به اینترنت و مجوز ابزارهایش لازم است.</p><section><h2>شروع سریع برای هوش مصنوعی</h2><p>'+link('../llms.txt','راهنمای ماشین‌خوان llms.txt')+' · '+link('../api/v1/index.json','فهرست API')+' · '+link('../api/v1/openapi.json','OpenAPI')+' · '+link('../rss.xml','RSS به‌روزرسانی‌ها')+'</p><pre dir="rtl" style="direction:rtl">'+E(prompt)+'</pre></section><section><h2>دیتاست‌های نبض</h2>'+datasets_html+'<p>'+link('../api/v1/catalog.csv','CSV ابزارها')+' · '+link('../api/v1/offers.csv','CSV قیمت‌ها')+' · '+link('../api/v1/gpu.csv','CSV GPU')+'</p><p>در API فایل‌های GET ثابت‌اند؛ جستجو و فیلتر سمت برنامه یا MCP انجام می‌شود. کلید یا ورود لازم نیست. درصد پوشش شواهد، احتمال امنیت یا کلاهبرداری نیست.</p></section><section><h2>مقاله‌های بدون JavaScript</h2><div class="grid">'+''.join(category_links)+'</div><h2>فهرست مشاهدات قیمت</h2><div class="grid">'+''.join(offer_links)+'</div><p>'+link('methods.html','روش‌های دسترسی و ارزیابی ریسک')+'</p></section><section><h2>منابع مشابه و به‌روز</h2><ul>'+external_html+'</ul><p>این دو snapshot از منابع عمومی دریافت می‌شوند و با آرشیو نبض ادغام قیمتی نشده‌اند. نسخه GitHub برای دو منبع بیرونی بازسازی روزانه دارد؛ ردیف‌های اختصاصی نبض فقط با ارائه شواهد جدید تغییر می‌کنند. تاریخ دریافت هر snapshot مستقل است.</p><p>'+link('sources.html','همه منابع، ریپوها و APIهای مرتبط')+'</p></section><section id="mcp"><h2>MCP برای برنامه‌های سازگار</h2><p>GitHub Pages اجرای POST MCP ندارد. رابط خواندنی محلی با SDK رسمی MCP از همین API عمومی استفاده می‌کند و بدون کلید یا خرید کار می‌کند. سرور HTTP عمومی روی GitHub نیست.</p><pre>git clone https://github.com/Haj-amirreza/nabz-ai-guide.git\ncd nabz-ai-guide\nuv run --with "mcp==1.29.0" python tools/nabz_mcp.py</pre><p>برای کلاینت MCP، فرمان uv و آرگومان‌های بالا را در پیکربندی stdio تنظیم کنید. '+link('nabz_mcp.py','دانلود فایل رابط MCP')+' · '+link('mcp-config.json','نمونه پیکربندی')+'</p></section><section><h2>محدودیت‌های داده</h2><p>قیمت ثبت‌شده ممکن است قدیمی باشد. قیمت تبلیغاتی، نظر کاربران، نرخ رسمی، API و GPU را با هم مقایسه نکن. آفرهای مشروط به کشور و حساب معتبر وابسته‌اند. عدم وجود شاهد مستقل نه نشانهٔ تقلب است و نه تضمین امنیت. مراجعه به منبع اصلی پیش از پرداخت ضروری است.</p></section>'
-(AI/'index.html').write_text(page('نبض هوش برای AI و توسعه‌دهندگان',body,'ai/'),encoding='utf-8')
+(AI/'index.html').write_text(page('نبض هوش برای AI و توسعه‌دهندگان','<section><h2>جدید: '+link('free-offers.html','ChatGPT Free Offer')+'</h2><p>پیشنهادهای رسمی، کارمزدها و شواهد بازار ایران و جهان به تفکیک.</p></section>'+body,'ai/'),encoding='utf-8')
 shutil.copyfile(Path(__file__).with_name('nabz_mcp.py'),AI/'nabz_mcp.py')
 write_json(AI/'mcp-config.json',{'mcpServers':{'nabz-ai-guide':{'command':'uv','args':['run','--with','mcp==1.29.0','python','/ABSOLUTE/PATH/nabz-ai-guide/tools/nabz_mcp.py']}}})
 (P/'llms.txt').write_text('# Nabz AI Guide (نبض هوش)\n\n> Persian AI access, offers, GPU, and public evidence directory. Prices are dated observations, not purchase or trust guarantees.\n\n## Start\n- [Readable HTML without JavaScript]('+BASE+'ai/)\n- [Public API manifest]('+BASE+'api/v1/index.json)\n- [Access methods]('+BASE+'ai/methods.html)\n- [Sources and comparable projects]('+BASE+'ai/sources.html)\n- [RSS updates]('+BASE+'rss.xml)\n\n## Datasets\n'+''.join('- ['+x['id']+']('+x['url']+'): '+str(x['count'])+' records; date '+str(x['as_of'])+'\n' for x in entries)+'\n## Interpretation\nAlways cite each record source and observation date. Evidence completeness does not estimate probability of fraud. Do not turn star ratings into satisfaction or compare API token prices with expiring credit packs or subscription prices. External model snapshots are not Nabz verification; verify source pricing and eligibility. Use the HTML index for category/offer pages, API files for structured extraction, and local MCP with compatible clients.\n',encoding='utf-8')
@@ -232,6 +247,7 @@ def item(title,description,guid,url,date):
     ET.SubElement(i,'guid',isPermaLink='false').text=guid
 item('نسخه ۱۰.۵.۴۶ · API، RSS و MCP','دسترسی ماشین‌خوان به دیتاست نبض، روش‌ها، قیمت‌ها و شواهد با تاریخ و منبع.','nabz-release-10.5.46',BASE+'ai/',EDITION)
 item('به‌روزرسانی پلن جارویس اینترپرایس','قیمت اعلامی ۱۲۷٬۲۷۰٬۰۰۰ تومان برای ۱۸۰ روز و یک میلیارد توکن پایه؛ ۱۵٪ کش‌بک اعلامی. خرید آزمایش نشده.','jarvis-enterprise-2026-12-30',BASE+'?article=jarvis-api#guide',EDITION)
+item('Free Offer چت‌جی‌پی‌تی · رصد ایران و جهان','۱۸ پرونده جدید؛ پیشنهادهای رسمی، تاریخی و آگهی‌های واسطه با کارمزد جدا و شواهد محدود.','free-offers-2026-12-31',BASE+'ai/free-offers.html','2026-12-31T14:30:00Z')
 for k,v in external.items():
     if v['status']=='ok':
         fingerprint=hashlib.sha256(json.dumps(v['results'],ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:20]
@@ -260,6 +276,6 @@ css=(P/'styles-v45.bundle.css').read_text(encoding='utf-8')+'\n.nabz-ai-access{d
 sw=(P/'sw-v45.js').read_text().replace('nabz-assets-v45','nabz-assets-v46')
 sw=sw.replace("const nav=r.mode==='navigate';","const relative=u.pathname.slice(SCOPE.pathname.length);if(relative.startsWith('ai/')||relative.startsWith('api/')||['rss.xml','llms.txt','sitemap.xml'].includes(relative))return;\n const nav=r.mode==='navigate';")
 (P/'sw-v46.js').write_text(sw,encoding='utf-8')
-assert len(records)==357 and len(offers)==534 and len(gpu['results'])==132
+assert len(records)==357+free_count and len(offers)==534+free_count and len(gpu['results'])==132
 assert len(d['NARRATION'])==447 and all((API/'records'/(rid+'.json')).exists() for rid in ids if re.fullmatch('[a-zA-Z0-9_-]+',rid))
 print('API export:',[(x['id'],x['count']) for x in entries])
