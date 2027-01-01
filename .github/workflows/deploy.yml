@@ -154,6 +154,14 @@ jobs:
           python3 tools/finalize_rayka_v57.py site
           node --check site/sw-v57.js
           python3 tools/test_rayka_v57.py site
+      - name: Iranian and international market refresh
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/publish_api_v46.py site --expand-activation --seller-quotes --rayka-ad --aisubs --seller-ads --free-directory --rayka-refresh --market-refresh --external-required
+          python3 tools/finalize_market_refresh_v58.py site
+          node --check site/sw-v58.js
+          python3 tools/test_market_refresh_v58.py site
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site
