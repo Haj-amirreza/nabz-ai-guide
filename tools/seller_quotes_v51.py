@@ -23,6 +23,7 @@ def status(r):
     return {'bot_catalog':'bot_catalog_observed','seller_website':'advertised_website_price','direct_seller_quote':'direct_quote_unverified','user_supplied_ad':'user_supplied_ad_unverified','seller_channel_ad':'quote_expired_recheck'}[r['source_type']]
 def display(r):
     p=amount(r['price_toman'])
+    if r.get('price_basis')=='starting_from':p='از '+p
     days=r['period_days']
     if days:p+=' · '+fa(days)+' روز'
     else:p+=' · مدت نامشخص'
@@ -36,7 +37,7 @@ def merge(d, rows=DATA):
     for r in rows:
         assert r['id'] not in ids
         policy=[['شرایط Google One',G]] if r['service'].startswith('Gemini') else [['قواعد اشتراک حساب',OK],['کشورهای پشتیبانی‌شده',REGION]]
-        if r['id'].startswith('quote58-'):
+        if r['id'].startswith(('quote58-','quote61-')):
             policy=[['شرایط Google One',G]] if r['service'].startswith('Gemini') else ([['قواعد اشتراک حساب',OK],['کشورهای پشتیبانی‌شده',REGION]] if r['service'].startswith(('ChatGPT','Codex')) else [])
             if r.get('price_native_currency'):policy.append(['نرخ ارز مبنا','https://alanchand.com/currencies-price'])
         detail='روش: '+LABEL[r['delivery']]+'؛ ضمانت اعلامی: '+r['guarantee']+'؛ منبع: '+SOURCE[r['source_type']]+'. '+r['notes']
@@ -49,11 +50,14 @@ def merge(d, rows=DATA):
             policy.append(['مدیریت عضویت Business','https://help.openai.com/en/articles/8542216-managing-members-seat-types-and-roles-in-chatgpt-business'])
         if r['delivery']=='family_seat':advice+=' اشتراک خانواده شخص ثالث، نه مالکیت اشتراک؛ شرایط کشور، عضویت واقعی و کنترل مدیر خانواده بررسی شود.'
         if r['delivery']=='ready':advice+=' کنترل بازیابی و اصل پرداخت حساب آماده مستقل تأیید نشده است.'
+        if r.get('price_basis')=='starting_from':advice+=' قیمت شروع است؛ پلن و هزینه نهایی مشخص نیست و با قیمت دقیق مقایسه نشود.'
         if r['period_days'] is None:advice+=' دوره اشتراک اعلام نشده؛ در مقایسه ماهانه لحاظ نشود.'
-        x=dict(id=r['id'],name=r['service']+' · '+r['seller'],cat='بازار و اعتبارسنجی',region=r.get('market','ایران'),method='risk',kind='market',price=display(r),amount=r['price_toman'],unit='IRT',free=False,desc=detail,terms=advice,steps=['قیمت، نوع اشتراک و ضمانت را با فروشنده تطبیق دهید.','اطلاعات ورود و تأیید را به طرف ثالث ندهید.'],url=r['source'] or '',sources=policy,checks=[int(bool(r['source'])),int(r['price_toman'] is not None),int(r['period_days'] is not None),0,0],reviews=[],img='market',visual='تصویر مفهومی؛ نه سند رسمی',visualSource='',date=('۱۱ دی ۱۴۰۵ · ۱ ژانویه ۲۰۲۷' if r.get('observed')=='2027-01-01' else DISPLAY),guideOnly=True,quoteSourceType=r['source_type'])
+        x=dict(id=r['id'],name=r['service']+' · '+r['seller'],cat='بازار و اعتبارسنجی',region=r.get('market','ایران'),method='risk',kind='market',price=display(r),amount=r['price_toman'],unit='IRT',free=False,desc=detail,terms=advice,steps=['قیمت، نوع اشتراک و ضمانت را با فروشنده تطبیق دهید.','اطلاعات ورود و تأیید را به طرف ثالث ندهید.'],url=r['source'] or '',sources=policy,checks=[int(bool(r['source'])),int(r['price_toman'] is not None),int(r['period_days'] is not None),0,0],reviews=[],img='market',visual='تصویر مفهومی؛ نه سند رسمی',visualSource='',date=('۱۲ دی ۱۴۰۵ · ۲ ژانویه ۲۰۲۷' if r.get('observed')=='2027-01-02' else '۱۱ دی ۱۴۰۵ · ۱ ژانویه ۲۰۲۷' if r.get('observed')=='2027-01-01' else DISPLAY),guideOnly=True,quoteSourceType=r['source_type'])
         d['CATALOG'].append(x)
         d['RISK_DB']['profiles'][r['id']]=dict(level=r['risk'],reason=detail+'؛ مجوز، خرید و رضایت مستقل تأیید نشده.',action=advice,caseCount=0,scamProbability=None)
         row=dict(seller=r['seller'],service=r['service'],market=r.get('market','ایران'),plan=display(r),description=detail,observed=r.get('observed',DATE),source=r['source'],source_type=r['source_type'],status=status(r),notes=advice,display_price=display(r),authorization='not_verified',guarantee=r['guarantee'],stock=r['stock'],articleKey=r['id'],route=LABEL[r['delivery']],delivery_mode=r['delivery'],period_days=r['period_days'],price_unit_basis='total_for_stated_period' if r['period_days'] else 'unknown_period')
+        if r.get('price_basis')=='starting_from':row['price_unit_basis']='starting_from'
+        if r.get('price_basis'):row['price_basis']=r['price_basis']
         if r['price_toman'] is not None:row['price_toman']=r['price_toman']
         if r.get('price_native_currency'):
             for k in ('price_native','price_native_currency','fx_toman_per_unit','fx_observed'):row[k]=r[k]

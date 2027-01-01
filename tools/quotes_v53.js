@@ -30,14 +30,14 @@
   const a=base.filter(r=>!pick||r.delivery===pick);
   const comparable=!!m&&!!p&&p!=='unknown'&&!!d;
   $('n53-price-note').textContent=comparable?'همان مدل، روش و دوره؛ اختلاف قیمت ثبت‌شده، نه تغییر زمانی.':'برای رتبه‌بندی واقعی، مدل، روش تحویل و دوره یکسان را انتخاب کنید. با فیلترهای دیگر، نتایج در گروه‌های جدا می‌مانند.';
-  const sortDiff=(x,y)=>{if(s==='default')return rows.indexOf(x)-rows.indexOf(y);const aa=available(x),bb=available(y);if(aa!==bb)return aa?-1:1;if(!comparable&&terms(x)!==terms(y))return terms(x).localeCompare(terms(y),'fa');return (s==='desc'?-1:1)*((x.price_toman??Infinity)-(y.price_toman??Infinity))||compare(x,y)};
+  const sortDiff=(x,y)=>{if(s==='default')return rows.indexOf(x)-rows.indexOf(y);const aa=available(x)&&x.price_basis!=='starting_from',bb=available(y)&&y.price_basis!=='starting_from';if(aa!==bb)return aa?-1:1;if(!comparable&&terms(x)!==terms(y))return terms(x).localeCompare(terms(y),'fa');return (s==='desc'?-1:1)*((x.price_toman??Infinity)-(y.price_toman??Infinity))||compare(x,y)};
   a.sort(sortDiff);current=a;
   const set=new Set(a.map(r=>r.id));for(const r of rows){const e=byId.get(r.id);e.hidden=!set.has(r.id);e.style.display=set.has(r.id)?'':'none'}
   for(const r of a)$('quotes').append(byId.get(r.id));
   $('qcount').textContent=f(a.length)+' مشاهده از '+f(rows.length);$('n53-empty').hidden=a.length!==0;
   $('quotes').hidden=view!=='cards';$('n53-tablewrap').hidden=view!=='table';$('n53-view').textContent=view==='cards'?'نمای جدول':'نمای کارت';$('n53-view').setAttribute('aria-pressed',String(view==='table'));
   if(view==='table'){const tb=$('n53-rows');tb.replaceChildren();for(const r of a){const tr=add(tb,'tr','');const td=add(tr,'td','');const link=add(td,'a',r.service);link.href=r.article_url;add(td,'small',r.seller);add(tr,'td',r.display_price);add(tr,'td',r.delivery_label);add(tr,'td',r.guarantee);add(tr,'td',r.status==='quote_expired_recheck'?'استعلام منقضی':r.status==='not_available'?'ناموجود':r.source_label)}}
-  const known=a.filter(available),prices=comparable?known.map(x=>x.price_toman):[];
+  const known=a.filter(r=>available(r)&&r.price_basis!=='starting_from'),prices=comparable?known.map(x=>x.price_toman):[];
   $('n53-low').textContent=prices.length?f(Math.min(...prices))+' تومان':'—';$('n53-high').textContent=prices.length?f(Math.max(...prices))+' تومان':'—';$('n53-spread').textContent=prices.length&&Math.min(...prices)>0?f(Math.round((Math.max(...prices)/Math.min(...prices)-1)*100))+'٪':'—';
   const out=$('n53-bars');out.replaceChildren();if(comparable&&known.length){const largest=Math.max(...prices,1);for(const r of known.slice(0,12)){const li=add(out,'li','');add(li,'b',r.seller+' · '+f(r.price_toman)+' تومان');const track=add(li,'div','');const fill=add(track,'i','');fill.style.width=(100*r.price_toman/largest)+'%';track.setAttribute('aria-hidden','true')}}else add(out,'li',comparable?'قیمت قابل مقایسه ثبت نشده.':'ابتدا مدل، دوره و روش تحویل را یکسان کنید.');
   $('n53-table').querySelectorAll('th').forEach(t=>t.removeAttribute('aria-sort'));

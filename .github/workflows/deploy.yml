@@ -178,6 +178,14 @@ jobs:
           python3 tools/finalize_opportunities_v60.py site
           node --check site/sw-v60.js
           python3 tools/test_opportunities_v60.py site
+      - name: More public seller catalog observations
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/publish_api_v46.py site --expand-activation --seller-quotes --rayka-ad --aisubs --seller-ads --free-directory --rayka-refresh --market-refresh --rewards-directory --free-opportunities --market-refresh-next --external-required
+          python3 tools/finalize_market_v61.py site
+          node --check site/sw-v61.js
+          python3 tools/test_market_v61.py site
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site
