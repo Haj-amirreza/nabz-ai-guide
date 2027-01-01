@@ -170,6 +170,14 @@ jobs:
           python3 tools/finalize_rewards_v59.py site
           node --check site/sw-v59.js
           python3 tools/test_rewards_v59.py site
+      - name: Free accounts, credits and trials across categories
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/publish_api_v46.py site --expand-activation --seller-quotes --rayka-ad --aisubs --seller-ads --free-directory --rayka-refresh --market-refresh --rewards-directory --free-opportunities --external-required
+          python3 tools/finalize_opportunities_v60.py site
+          node --check site/sw-v60.js
+          python3 tools/test_opportunities_v60.py site
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site
