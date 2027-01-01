@@ -128,6 +128,14 @@ jobs:
           node tools/test_manim_logic_v54.mjs
           python3 tools/test_aisubs_manim_v54.py site
           python3 tools/test_manim_browser_v54.py site
+      - name: Seller ads from 1 January 2027
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/publish_api_v46.py site --expand-activation --seller-quotes --rayka-ad --aisubs --seller-ads --external-required
+          python3 tools/finalize_seller_ads_v55.py site
+          node --check site/sw-v55.js
+          python3 tools/test_seller_ads_v55.py site
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site

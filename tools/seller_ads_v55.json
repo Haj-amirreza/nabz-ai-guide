@@ -1,0 +1,34 @@
+[
+  {
+    "id": "quote55-primeagent-plus",
+    "seller": "پرایم‌ایجنت PrimeAgent",
+    "source": "https://primeagent.ir/",
+    "source_type": "user_supplied_ad",
+    "service": "ChatGPT Plus",
+    "price_toman": 2000000,
+    "period_days": 30,
+    "delivery": "unknown",
+    "guarantee": "اعلام نشده",
+    "stock": null,
+    "notes": "آگهی زمستانه ارسالی کاربر از کانال Linuxor: اشتراک یک‌ماهه اختصاصی و Codex؛ ادعای اینماد، شماره و اعتبار آن مستقلاً تأیید نشده. نوع تحویل، ایمیل و مالکیت بازیابی، اعتبار پرداخت و ضمانت روشن نیست. پشتیبانی عمومی: https://t.me/PrimeAgent_Support ؛ کانال بازنشر: https://t.me/Linuxor . قیمت از آگهی است، نه استعلام مستقیم یا خرید.",
+    "risk": "unknown",
+    "observed": "2027-01-01",
+    "market": "ایران"
+  },
+  {
+    "id": "quote55-forthvpn-plus",
+    "seller": "FORTH VPN",
+    "source": "https://t.me/FORTHVPN86",
+    "source_type": "user_supplied_ad",
+    "service": "ChatGPT Plus",
+    "price_toman": 2500000,
+    "period_days": 30,
+    "delivery": "ready",
+    "guarantee": "تمام ۳۰ روز در برابر مسدودی (ادعای آگهی)",
+    "stock": 5,
+    "notes": "آگهی ارسالی کاربر از Linuxor: حساب آماده غیر اشتراکی، تحویل حداکثر ۳۰ دقیقه، دسترسی به مدل با عنوان GPT-6.3 Astra؛ نسخه مدل، تضمین، مالکیت ایمیل و بازیابی، دسترسی Codex و موجودی مستقل تأیید نشده. بازنشر نمایه‌شده قدیمی‌تر قیمت ۲٫۳ میلیون تومان و ۱۰ حساب را نشان می‌دهد؛ تاریخ دقیق آن نامشخص و قیمت فعلی محسوب نمی‌شود. منبع آرشیوی: https://telemetr.io/en/channels/1483362835-linuxor/posts?cursor=ICg%3D ؛ کانال فروشنده: https://t.me/forthvpn .",
+    "risk": "high",
+    "observed": "2027-01-01",
+    "market": "ایران"
+  }
+]
