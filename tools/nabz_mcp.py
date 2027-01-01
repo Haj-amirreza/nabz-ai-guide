@@ -82,6 +82,12 @@ def aisubs_market(query:str="",limit:int=20,offset:int=0)->dict:
     data=read("aisubs-market.json")
     rows=[r for r in data["results"] if matches(r,query,["service","plan","status","display_price"])]
     return {"seller_stats":data.get("seller_stats"),"notice":data.get("notice"),**result(rows,limit,offset)}
+@mcp.tool()
+def search_free_access(query:str="",mode:str="",country:str="",fresh_only:bool=False,limit:int=20,offset:int=0)->dict:
+    """Search dated free AI access: basic, unspecified, metered, trial, local or previous. Never equate free with unrestricted usage."""
+    data=read("free-access.json")
+    rows=[r for r in data["results"] if matches(r,query,["name","category","region","quota","conditions"]) and (not mode or r["mode"]==mode) and (not country or norm(country) in [norm(c) for c in r["region"].split(" / ")]) and (not fresh_only or r["evidence_status"]=="provider_published_not_runtime_tested")]
+    return {"notice":data["notice"],**result(rows,limit,offset)}
 if __name__=="__main__":
     mcp.run(transport="stdio")
 

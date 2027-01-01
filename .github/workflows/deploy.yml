@@ -136,6 +136,16 @@ jobs:
           python3 tools/finalize_seller_ads_v55.py site
           node --check site/sw-v55.js
           python3 tools/test_seller_ads_v55.py site
+      - name: Free AI access directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp site/ai/seller-quotes.html "$RUNNER_TEMP/nabz-v55-quotes.html"
+          python3 tools/publish_api_v46.py site --expand-activation --seller-quotes --rayka-ad --aisubs --seller-ads --free-directory --external-required
+          cp "$RUNNER_TEMP/nabz-v55-quotes.html" site/ai/seller-quotes.html
+          python3 tools/finalize_free_access_v56.py site
+          node --check site/sw-v56.js
+          python3 tools/test_free_access_v56.py site
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site
