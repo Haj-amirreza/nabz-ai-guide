@@ -1,0 +1,73 @@
+[
+  {
+    "id":"quote57-rayka-business-channel",
+    "seller":"رایکا Rayka Net",
+    "source":"https://t.me/Rayka_Official/254",
+    "source_type":"seller_channel_ad",
+    "service":"ChatGPT Business",
+    "price_toman":2350000,
+    "period_days":null,
+    "delivery":"workspace_seat",
+    "guarantee":"۳۰ روز (ادعای کانال)",
+    "stock":null,
+    "status_override":"quote_expired_recheck",
+    "advertised_on":"2026-12-31",
+    "notes":"آخرین مبلغ صریح کانال ۳۱ دسامبر، ۲٬۳۵۰٬۰۰۰ تومان برای اسلات؛ گارانتی ۳۰ روزه و دعوت‌نامه روی حساب شخصی. چند مرحله افزایش و اتمام موجودی گزارش شد. اول ژانویه کانال از دو دعوت‌نامه با تخفیف بدون اعلام قیمت خبر داد؛ ربات در زمان بررسی هیچ محصول فعال ChatGPT نداشت و استعلام پشتیبانی در انتظار پاسخ بود. قیمت، موجودی، نوع Seat، مدت اشتراک و سهمیه Codex فعلی مستقلاً تأیید نشده. ربات https://t.me/MyRaykaBot ؛ کانال https://t.me/Rayka_Official ؛ پشتیبانی https://t.me/Rayka_Net .",
+    "risk":"high","observed":"2027-01-01","market":"ایران"
+  },
+  {
+    "id":"quote57-rayka-chatgpt-bot",
+    "seller":"رایکا Rayka Net",
+    "source":"https://t.me/MyRaykaBot",
+    "source_type":"bot_catalog",
+    "service":"ChatGPT (دسته ربات)",
+    "price_toman":null,"period_days":null,"delivery":"unknown","guarantee":"اعلام نشده",
+    "stock":false,
+    "notes":"بررسی مستقیم منوی هوش مصنوعی ربات در ۱ ژانویه: هیچ محصول فعال برای فروش در دسته ChatGPT نمایش داده نشد؛ این فقط وضعیت ربات است و ممکن است فروش پشتیبانی متفاوت باشد. استعلام قیمت Plus و Business به پشتیبانی ارسال شد، هنوز پاسخ جدید در زمان ثبت دریافت نشده.",
+    "risk":"unknown","observed":"2027-01-01","market":"ایران"
+  },
+  {
+    "id":"quote57-rayka-gemini-bot",
+    "seller":"رایکا Rayka Net",
+    "source":"https://t.me/MyRaykaBot",
+    "source_type":"bot_catalog",
+    "service":"Gemini (دسته ربات)",
+    "price_toman":null,"period_days":null,"delivery":"unknown","guarantee":"اعلام نشده",
+    "stock":false,
+    "notes":"بررسی مستقیم منوی هوش مصنوعی ربات ۱ ژانویه: هیچ محصول فعال برای فروش در دسته Gemini نمایش داده نشد. کانال ۳۰ دسامبر درباره تقاضای Gemini Pro ۱۲ ماهه پرسیده بود، قیمت یا عرضه قطعی اعلام نشد. استعلام پشتیبانی در انتظار پاسخ.",
+    "risk":"unknown","observed":"2027-01-01","market":"ایران"
+  },
+  {
+    "id":"quote57-rayka-plus-yalda",
+    "seller":"رایکا Rayka Net",
+    "source":"https://t.me/Rayka_Official",
+    "source_type":"seller_channel_ad","service":"ChatGPT Plus",
+    "price_toman":1799000,"period_days":30,"delivery":"ready",
+    "guarantee":"۲۵ روز و تعویض در صورت مسدودی (ادعای FAQ همان کمپین)",
+    "stock":null,"status_override":"quote_expired_recheck","advertised_on":"2026-12-20",
+    "notes":"آگهی تاریخی یلدا: قیمت مرجع تبلیغ ۲٬۵۰۰٬۰۰۰ و تخفیف ۱٬۷۹۹٬۰۰۰ تومان برای حساب آماده اختصاصی. هدیه سه‌ماهه Gemini Pro ابتدا اعلام شد اما ۲۰ دسامبر به علت مسدودی حساب‌ها احتمال عدم فعال‌سازی را اعلام کردند و ۲۱ دسامبر Gemini Plus دوازده‌ماهه جایگزین شد. FAQ کانال https://t.me/Rayka_Official/177 ؛ تغییر هدیه https://t.me/Rayka_Official/183 و https://t.me/Rayka_Official/188 . دسترسی ایمیل از طریق لینک دریافت کد اعلام شده، نه مالکیت مستقل ایمیل. کمپین تاریخی؛ قیمت و هدیه فعلی قابل اتکا نیست.",
+    "risk":"high","observed":"2027-01-01","market":"ایران"
+  },
+  {
+    "id":"quote57-rayka-plus-winter",
+    "seller":"رایکا Rayka Net",
+    "source":"https://t.me/Rayka_Official",
+    "source_type":"seller_channel_ad","service":"ChatGPT Plus",
+    "price_toman":2100000,"period_days":30,"delivery":"ready",
+    "guarantee":"در این آگهی اعلام نشده",
+    "stock":null,"status_override":"quote_expired_recheck","advertised_on":"2026-12-23",
+    "notes":"آگهی تاریخی زمستان ۲۳ دسامبر: پلاس یک ماه آماده و اختصاصی، ۲٬۱۰۰٬۰۰۰ تومان با هدیه ادعایی Gemini Plus دوازده‌ماهه. همان کانال درباره مشکلات لوکیشن، عضویت قبلی Family و رد شدن کارت برای هدیه اطلاع‌رسانی کرد؛ هدیه یا مالکیت حساب تأیید مستقل نشده. ربات در زمان استعلام محصول فعال نداشت. این قیمت را به عنوان قیمت زنده پیشنهاد نکنید.",
+    "risk":"high","observed":"2027-01-01","market":"ایران"
+  },
+  {
+    "id":"quote57-rayka-gemini-yalda",
+    "seller":"رایکا Rayka Net",
+    "source":"https://t.me/Rayka_Official/177",
+    "source_type":"seller_channel_ad","service":"Gemini Pro",
+    "price_toman":399000,"period_days":null,"delivery":"family_seat",
+    "guarantee":"۱۴ روز (ادعای FAQ کانال)",
+    "stock":null,"status_override":"quote_expired_recheck","advertised_on":"2026-12-20",
+    "notes":"FAQ یلدا ۲۰ دسامبر: قیمت عادی ادعایی ۵۹۹٬۰۰۰ و قیمت یلدایی ۳۹۹٬۰۰۰ تومان؛ عضویت در Family شخص ثالث. مدت این پیشنهاد صریح نبود؛ با قیمت ماهانه یا دوازده‌ماهه مقایسه نشود. همان روز کانال درباره موج مسدودی Gemini و مشکل هدیه اطلاع داد. امروز ربات محصول فعال نداشت؛ شرایط و مجوز و قیمت فعلی تأیید نشده.",
+    "risk":"high","observed":"2027-01-01","market":"ایران"
+  }
+]

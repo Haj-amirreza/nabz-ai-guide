@@ -18,7 +18,8 @@ AP.add_argument('--rayka-ad',action='store_true')
 AP.add_argument('--aisubs',action='store_true')
 AP.add_argument('--seller-ads',action='store_true')
 AP.add_argument('--free-directory',action='store_true')
-A=AP.parse_args(); P=Path(A.dist); BASE='https://haj-amirreza.github.io/nabz-ai-guide/'; VERSION='10.5.56' if A.free_directory else '10.5.55' if A.seller_ads else '10.5.54' if A.aisubs else '10.5.52' if A.rayka_ad else '10.5.51' if A.seller_quotes else '10.5.50' if A.expand_activation else '10.5.49'; EDITION='2026-12-30T13:03:00Z'; NOW=datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00','Z')
+AP.add_argument('--rayka-refresh',action='store_true')
+A=AP.parse_args(); P=Path(A.dist); BASE='https://haj-amirreza.github.io/nabz-ai-guide/'; VERSION='10.5.57' if A.rayka_refresh else '10.5.56' if A.free_directory else '10.5.55' if A.seller_ads else '10.5.54' if A.aisubs else '10.5.52' if A.rayka_ad else '10.5.51' if A.seller_quotes else '10.5.50' if A.expand_activation else '10.5.49'; EDITION='2026-12-30T13:03:00Z'; NOW=datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00','Z')
 API=P/'api/v1'; AI=P/'ai'; API.mkdir(parents=True,exist_ok=True); AI.mkdir(exist_ok=True)
 def write_json(path,x):
     path.parent.mkdir(parents=True,exist_ok=True)
@@ -84,7 +85,16 @@ if A.seller_quotes:
     if A.seller_ads:
         assert A.aisubs and A.rayka_ad
         quote_input=quote_input+json.loads(Path(__file__).with_name('seller_ads_v55.json').read_text(encoding='utf-8'))
+    if A.rayka_refresh:
+        assert A.free_directory
+        quote_input=[dict(r,status_override='quote_expired_recheck',notes=r['notes']+'؛ در ۱ ژانویه ربات محصول فعال ChatGPT نداشت؛ قیمت قدیمی و نیازمند استعلام.') if r['id']=='quote52-rayka-business-seat' else r for r in quote_input]
+        quote_input+=json.loads(Path(__file__).with_name('rayka_quotes_v57.json').read_text(encoding='utf-8'))
     quote_count=merge_quotes(d,quote_input)
+    if A.rayka_refresh:
+        for profile in d['LIVE_MARKET']['profiles']:
+            if profile['seller']=='رایکا Rayka Net':
+                profile['sources']=list(dict.fromkeys(profile.get('sources',[])+['https://t.me/MyRaykaBot','https://t.me/Rayka_Official','https://t.me/Rayka_Net']))
+                profile['review']='کانال فروشنده قیمت تاریخی و گارانتی ادعایی دارد؛ ۱ ژانویه ربات هر دو دسته ChatGPT و Gemini را ناموجود نشان داد؛ هیچ خرید یا مجوز مستقل بررسی نشده.'
 aisubs_catalog=aisubs_offers=0
 if A.aisubs:
     assert A.rayka_ad and A.seller_quotes
@@ -126,7 +136,7 @@ offers=[]
 taxes={'tax_percent','estimated_total_with_tax_toman'}
 for x in jarvis:
     # Preserve public plan and native price fields. No internal comments, personal endorsement or login data.
-    f=['seller','service','plan','description','market','status','observed','source','source_type','source_verified_only','authorization','guarantee','stock','notes','display_price','price_unit_basis','route','delivery_mode','period_days','reference_price_inr','app_rating','app_rating_count_approx','articleKey']
+    f=['seller','service','plan','description','market','status','observed','source','source_type','source_verified_only','authorization','guarantee','stock','notes','display_price','price_unit_basis','route','delivery_mode','period_days','advertised_on','reference_price_inr','app_rating','app_rating_count_approx','articleKey']
     f+=sorted(k for k in x if k.startswith('price_') or k in taxes)
     z=cleaned(x,f)
     if z.get('articleKey'):z['article_url']=BASE+'?article='+urllib.parse.quote(str(z['articleKey']),safe='')+'#guide'
@@ -221,7 +231,7 @@ if A.expand_activation:
     datasets.append(activation)
 if A.seller_quotes:
     quotes=dat('seller-quotes',quote_dataset(quote_input),'2027-01-01' if A.seller_ads else '2026-12-31','Dated Iranian seller catalog and quotation observations. Business links identify sellers, not published evidence of private quotes. Prices cover stated period; null means unknown. Quote expired or unavailable is not current inventory. No purchase or authorization verified.')
-    csv_export('seller-quotes',quotes['results'],['id','seller','service','price_toman','period_days','delivery','delivery_label','guarantee','stock','status','risk','source_type','source_label','source','observed','notes','article_url'])
+    csv_export('seller-quotes',quotes['results'],['id','seller','service','price_toman','period_days','delivery','delivery_label','guarantee','stock','status','risk','source_type','source_label','source','observed','advertised_on','notes','article_url'])
     datasets.append(quotes)
 if A.aisubs:
     aisubs=dat('aisubs-market',aisubs_dataset(),'2026-12-31','Telegram bot menu prices and self-reported seller stats. No key, usage, model identity, independent sales or authorization verification. Token package is not metered official API pricing.')
@@ -334,6 +344,7 @@ item('به‌روزرسانی پلن جارویس اینترپرایس','قیم�
 item('Free Offer چت‌جی‌پی‌تی · رصد ایران و جهان','۱۸ پرونده جدید؛ پیشنهادهای رسمی، تاریخی و آگهی‌های واسطه با کارمزد جدا و شواهد محدود.','free-offers-2026-12-31',BASE+'ai/free-offers.html','2026-12-31T14:30:00Z')
 if A.expand_activation: item('آفر و فعال‌سازی سایر سرویس‌های هوش مصنوعی','۴۲ پرونده تازه؛ ایران، چین و پیشنهادهای رسمی جهان. شواهد و تاریخ مستقل؛ بدون آزمون خرید.','activation-offers-2026-12-31',BASE+'ai/activation-offers.html','2026-12-31T14:41:00Z')
 if A.seller_quotes: item('استعلام قیمت فروشندگان ایرانی · ۱۰ دی',str(quote_count)+' مشاهده قیمت و موجودی؛ پلاس، پرو، گو، بیزنس و جمنای؛ شرط و ریسک جدا.','seller-quotes-2026-12-31',BASE+'ai/seller-quotes.html','2026-12-31T16:44:00Z')
+if A.rayka_refresh: item('رایکا · رصد ربات و کانال','دو دسته ربات ناموجود؛ آگهی‌های قبلی Plus، Business و Gemini با تاریخ و وضعیت استعلام مجدد.','rayka-refresh-2027-01-01',BASE+'ai/seller-quotes.html','2027-01-01T13:50:00Z')
 if A.free_directory: item('هوش مصنوعی رایگان و آزمایشی · ۱۱ دی','۴۹ بررسی تازه مستندات ارائه‌دهنده و سوابق، به تفکیک دامنه رایگان و محدودیت؛ بدون آزمون خرید.','free-access-2027-01-01',BASE+'ai/free-access.html','2027-01-01T13:20:00Z')
 if A.seller_ads: item('پرایم‌ایجنت و FORTH VPN · ۱۱ دی','دو آگهی ارسالی بازار؛ قیمت پلاس ۲ و ۲٫۵ میلیون تومان؛ ضمانت و مجوز مستقل بررسی نشده.','seller-ads-2027-01-01',BASE+'ai/seller-quotes.html','2027-01-01T11:38:00Z')
 if A.aisubs: item('AISUBS GLOBAL · آمار و منوی قیمت ثبت‌شده','۲۸ مشاهده منو، ۶ بسته Astra؛ آمار ادعایی و منشأ کلید تأیید نشده.','aisubs-2026-12-31',BASE+'ai/aisubs-market.html','2026-12-31T20:36:00Z')

@@ -7,10 +7,10 @@
  const add=(e,tag,v)=>{const n=document.createElement(tag);n.textContent=v;e.append(n);return n};
  const available=r=>Number.isFinite(r.price_toman)&&!['not_available','quote_expired_recheck','price_unknown'].includes(r.status);
  const terms=r=>[r.service,r.period_days,r.delivery].join('|');
- const names={ready:'آماده',personal:'شخصی',shared:'اشتراکی',workspace_seat:'اسلات',unknown:'نامشخص'};
+ const names={ready:'آماده',personal:'شخصی',shared:'اشتراکی',workspace_seat:'اسلات',family_seat:'فمیلی',unknown:'نامشخص'};
  let view='cards',pick='',current=[],lastRemoved=null;
  const service=$('n53-service');[...new Set(rows.map(r=>r.service))].sort().forEach(x=>{const o=add(service,'option',x);o.value=x});
- const colors={ready:'#4779d4',personal:'#14967f',shared:'#ba7850',workspace_seat:'#9772bd',unknown:'#7a889b'};
+ const colors={ready:'#4779d4',personal:'#14967f',shared:'#ba7850',workspace_seat:'#9772bd',family_seat:'#3597a8',unknown:'#7a889b'};
  function rangeLabel(){const n=Number($('n53-quote-range').value),max=Number($('n53-quote-range').max);$('n53-quote-range-value').textContent=n===max?'بدون سقف':f(n)+' تومان';$('n53-quote-range').setAttribute('aria-valuetext',$('n53-quote-range-value').textContent)}
  function compare(a,b){const sa=terms(a),sb=terms(b);return sa.localeCompare(sb,'fa')||((a.price_toman??Infinity)-(b.price_toman??Infinity))||a.seller.localeCompare(b.seller,'fa')}
  function chart(base){
